@@ -676,17 +676,19 @@ export function ErrorSummary({
   const entries = Object.entries(errors)
   if (entries.length === 0) return null
   return (
-    <div className="fp-error-summary" role="alert" tabIndex={-1}>
+    <div className="fp-error-summary" role="alert" aria-live="assertive" aria-atomic="true" tabIndex={-1}>
       <p className="fp-error-summary__header">
         <CircleAlert size={15} aria-hidden="true" />
-        <span className="fp-error-summary__label">Error summary</span>
+        <span className="fp-error-summary__label">ERROR SUMMARY</span>
       </p>
       <strong className="fp-error-summary__title">
         Fix {pluralize(entries.length, 'field')} before continuing
       </strong>
-      <ul>
+      <ul className="fp-error-summary__list">
         {entries.map(([key, message]) => (
-          <li key={key}><a href={`#${idFor(key)}`}>{message}</a></li>
+          <li className="fp-error-summary__item" key={key}>
+            <a href={`#${idFor(key)}`}>{message}</a>
+          </li>
         ))}
       </ul>
     </div>
