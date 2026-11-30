@@ -9,12 +9,28 @@ import { BillsPage } from './pages/BillsPage'
 import { OrdersPage } from './pages/OrdersPage'
 import { NewOrderPage } from './pages/NewOrderPage'
 import { AboutPage } from './pages/AboutPage'
-import { FeatureProvider } from './features/feature-pack'
+import { FeaturePanel, FeatureProvider, useFeature } from './features/feature-pack'
+import { PageHeader, Panel } from './ui/kit'
 
 function RequireAuth({ children }: { children: ReactNode }) {
   const { isAuthenticated } = useAuth()
   if (!isAuthenticated) return <Navigate to="/login" replace />
   return <>{children}</>
+}
+
+function FeatureGuidePage() {
+  const { toast } = useFeature()
+  return (
+    <>
+      <PageHeader
+        title="Feature guide"
+        subtitle="The frontend behaviours available in this shop portal, with their source paths"
+      />
+      <Panel>
+        <FeaturePanel onToast={toast} />
+      </Panel>
+    </>
+  )
 }
 
 export function App() {
@@ -37,6 +53,7 @@ export function App() {
               <Route path="orders" element={<OrdersPage />} />
               <Route path="orders/new" element={<NewOrderPage />} />
               <Route path="bills" element={<BillsPage />} />
+              <Route path="features" element={<FeatureGuidePage />} />
             </Route>
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>

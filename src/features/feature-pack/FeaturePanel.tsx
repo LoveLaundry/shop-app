@@ -15,7 +15,7 @@ export function FeaturePanel({ onToast }: { onToast?: (message: string) => void 
     const lines = FEATURE_MANIFEST.map((feature) => `${feature.id}. ${feature.title} — ${feature.detail} (${feature.file})`)
     try {
       await navigator.clipboard.writeText(lines.join('\n'))
-      onToast?.(`Copied ${pluralize(FEATURE_MANIFEST.length, 'feature')} to the clipboard.`)
+      onToast?.(`Copied ${pluralize(FEATURE_MANIFEST.length, 'frontend behaviour')} to the clipboard.`)
     } catch {
       onToast?.('Clipboard access was blocked. Copy is unavailable in this browser.')
     }
@@ -53,7 +53,7 @@ export function FeaturePanel({ onToast }: { onToast?: (message: string) => void 
       </div>
 
       <p className="fp-manifest-count" aria-live="polite">
-        Showing {formatNumber(features.length)} of {formatNumber(FEATURE_MANIFEST.length)} shipped features
+        Showing {formatNumber(features.length)} of {formatNumber(FEATURE_MANIFEST.length)} implemented frontend behaviours
       </p>
 
       <ol className="fp-manifest-list">

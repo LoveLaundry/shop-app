@@ -1,5 +1,6 @@
 import {
   Component,
+  Fragment,
   useEffect,
   useMemo,
   useRef,
@@ -48,6 +49,7 @@ import {
   truncate,
 } from './utils'
 import { useFocusTrap, useOutsideClick, useTableController } from './hooks'
+import { Pagination } from '../../ui/kit'
 
 /* ── Shell primitives ───────────────────────────────────────────────────── */
 
@@ -420,6 +422,101 @@ export function CommandPalette({
 
 const ChevronRightIcon = ChevronRight
 
+/** Notification data is owned by the provider; this only presents it. */
+export interface FeatureNotification {
+  id: string
+  title: string
+  detail: string
+  tone?: 'info' | 'warning' | 'success'
+  actionLabel?: string
+  onAction?: () => void
+}
+
+/** 98, 99 — The bell opens a real dialog over the notifications already held in state. */
+export function NotificationDialog({
+  open,
+  onClose,
+  items,
+}: {
+  open: boolean
+  onClose: () => void
+  items: FeatureNotification[]
+}) {
+  return (
+    <Dialog open={open} title="Notifications" onClose={onClose}>
+      {items.length === 0 ? (
+        <p className="fp-notification-empty">No notifications for this account right now.</p>
+      ) : (
+        <ul className="fp-notification-list">
+          {items.map((item) => (
+            <li key={item.id}>
+              <strong>{item.title}</strong>
+              <p>{item.detail}</p>
+              {item.actionLabel && item.onAction ? (
+                <button
+                  type="button"
+                  className="btn btn-secondary"
+                  onClick={() => {
+                    onClose()
+                    item.onAction?.()
+                  }}
+                >
+                  {item.actionLabel}
+                </button>
+              ) : null}
+            </li>
+          ))}
+        </ul>
+      )}
+    </Dialog>
+  )
+}
+
+export interface DisplayPreferences {
+  highContrast: boolean
+  largeText: boolean
+  reducedMotion: boolean
+}
+
+/** 75, 76, 12 — Persisted display choices with an honest OS-default label. */
+export function DisplayPreferencesDialog({
+  open,
+  onClose,
+  preferences,
+  onChange,
+}: {
+  open: boolean
+  onClose: () => void
+  preferences: DisplayPreferences
+  onChange: (key: keyof DisplayPreferences, value: boolean) => void
+}) {
+  const rows: Array<{ key: keyof DisplayPreferences; label: string; detail: string }> = [
+    { key: 'highContrast', label: 'High contrast', detail: 'Strengthens borders and text using the active theme.' },
+    { key: 'largeText', label: 'Large text', detail: 'Raises the base font size without changing the type scale.' },
+    { key: 'reducedMotion', label: 'Reduced motion', detail: 'Stops non-essential transitions and progress animation.' },
+  ]
+  return (
+    <Dialog open={open} title="Display preferences" onClose={onClose}>
+      <div className="fp-pref-list">
+        {rows.map((row) => (
+          <label key={row.key} className="fp-pref-row">
+            <input
+              type="checkbox"
+              checked={preferences[row.key]}
+              onChange={(event) => onChange(row.key, event.target.checked)}
+            />
+            <span>
+              <strong>{row.label}</strong>
+              <small>{row.detail}</small>
+            </span>
+          </label>
+        ))}
+      </div>
+      <p className="fp-dialog-copy">These choices are saved on this device and do not affect your account.</p>
+    </Dialog>
+  )
+}
+
 /** 11 — The shortcut list is reachable from the palette and the help key. */
 export function ShortcutHelpDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
   const shortcuts = [
@@ -580,7 +677,13 @@ export function ErrorSummary({
   if (entries.length === 0) return null
   return (
     <div className="fp-error-summary" role="alert" tabIndex={-1}>
-      <strong>Fix {pluralize(entries.length, 'field')} before continuing</strong>
+      <p className="fp-error-summary__header">
+        <CircleAlert size={15} aria-hidden="true" />
+        <span className="fp-error-summary__label">Error summary</span>
+      </p>
+      <strong className="fp-error-summary__title">
+        Fix {pluralize(entries.length, 'field')} before continuing
+      </strong>
       <ul>
         {entries.map(([key, message]) => (
           <li key={key}><a href={`#${idFor(key)}`}>{message}</a></li>
@@ -675,6 +778,14 @@ export interface TableColumn<T> {
   align?: 'left' | 'right'
 }
 
+export interface ServerPagination {
+  page: number
+  pageSize: number
+  total: number
+  onPage: (page: number) => void
+  label?: string
+}
+
 export interface DataTableProps<T> {
   id: string
   caption: string
@@ -687,6 +798,10 @@ export interface DataTableProps<T> {
   dateOf?: (row: T) => string | null | undefined
   sortValue?: (row: T, key: string) => string | number | null | undefined
   initialPageSize?: number
+  /** When supplied, this is the only paginator and it drives server paging. */
+  serverPagination?: ServerPagination
+  /** The page already applies a server-owned status filter; hide the local copy. */
+  externalStatusFilter?: boolean
   loading?: boolean
   error?: string | null
   onRetry?: () => void
@@ -694,6 +809,7 @@ export interface DataTableProps<T> {
   emptyDetail?: string
   emptyAction?: ReactNode
   renderDetail?: (row: T) => ReactNode
+  detailTitle?: (row: T) => string
   toolbarExtra?: ReactNode
   onToast?: (message: string) => void
   showExport?: boolean
@@ -724,6 +840,8 @@ export function DataTable<T>({
   dateOf,
   sortValue,
   initialPageSize = 10,
+  serverPagination,
+  externalStatusFilter = false,
   loading = false,
   error = null,
   onRetry,
@@ -731,6 +849,7 @@ export function DataTable<T>({
   emptyDetail,
   emptyAction,
   renderDetail,
+  detailTitle,
   toolbarExtra,
   onToast,
   showExport = true,
@@ -757,13 +876,17 @@ export function DataTable<T>({
   const visibleIds = visibleRows.map(idOf)
   const selectedRows = controller.filtered.filter((row) => controller.selected.has(idOf(row)))
   const selectedCount = controller.selected.size
-  const allSelected = visibleIds.length > 0 && visibleIds.every((rowId) => controller.selected.has(rowId))
+  const visibleSelectedCount = visibleIds.filter((rowId) => controller.selected.has(rowId)).length
+  const allSelected = visibleIds.length > 0 && visibleSelectedCount === visibleIds.length
+  const titleOf = (row: T): string => detailTitle?.(row) ?? idOf(row)
 
+  // The header checkbox describes the rows on screen, not selections left on
+  // another server page or hidden by a local filter.
   useEffect(() => {
     if (selectAllRef.current) {
-      selectAllRef.current.indeterminate = selectedCount > 0 && !allSelected
+      selectAllRef.current.indeterminate = visibleSelectedCount > 0 && !allSelected
     }
-  }, [selectedCount, allSelected, visibleIds.length])
+  }, [visibleSelectedCount, allSelected, visibleIds.length])
 
   const exportColumns = columns.map((column) => ({
     key: column.key,
@@ -800,7 +923,7 @@ export function DataTable<T>({
     controller.sortKey !== key ? ArrowUpDown : controller.sortDirection === 'asc' ? ArrowUp : ArrowDown
 
   const toolbar = (
-    <div className="fp-table-toolbar">
+    <div className={serverPagination ? 'fp-table-toolbar fp-local-filter' : 'fp-table-toolbar'}>
       <label className="fp-search" htmlFor={`${id}-search`}>
         <span className="sr-only">Search {caption.toLowerCase()}</span>
         <Search aria-hidden="true" />
@@ -808,13 +931,14 @@ export function DataTable<T>({
           id={`${id}-search`}
           className="field-input"
           placeholder="Search this page…"
+          title="Searches the rows currently loaded on this page only"
           value={controller.searchInput}
           onChange={(event) => controller.setSearchInput(event.target.value)}
           autoComplete="off"
         />
       </label>
 
-      {statusOf && statusOptions?.length ? (
+      {statusOf && statusOptions?.length && !externalStatusFilter ? (
         <label className="fp-toolbar-field">
           <span className="sr-only">Filter by status</span>
           <select className="field-input select-input" value={controller.status} onChange={(event) => controller.setStatus(event.target.value)}>
@@ -883,6 +1007,13 @@ export function DataTable<T>({
 
   return (
     <div className="fp-table" data-density={controller.density}>
+      {serverPagination ? (
+        <p className="fp-table-scope">
+          {externalStatusFilter
+            ? 'Search, dates and sorting apply to this server page only; status comes from the filter above.'
+            : 'Search, dates, status and sorting apply to this server page only.'}
+        </p>
+      ) : null}
       {toolbar}
 
       {selectedCount > 0 ? (
@@ -964,7 +1095,7 @@ export function DataTable<T>({
                     key={rowId}
                     className={controller.selected.has(rowId) ? 'is-selected' : undefined}
                     tabIndex={0}
-                    aria-label={`Open details for ${rowId}`}
+                    aria-label={`Open details for ${titleOf(row)}`}
                     onClick={() => activate(row)}
                     onKeyDown={(event) => {
                       if (event.key === 'Enter' || event.key === ' ') {
@@ -984,7 +1115,7 @@ export function DataTable<T>({
                     <td className="fp-actions-col" onClick={(event) => event.stopPropagation()}>
                       <div className="fp-row-actions">
                         <IconButton label={`Copy ID ${rowId}`} icon={Copy} onClick={() => void copyIds([rowId])} />
-                        {renderDetail ? <IconButton label={`View details for ${rowId}`} icon={ChevronRight} onClick={() => setDetailRow(row)} /> : null}
+                        {renderDetail ? <IconButton label={`View details for ${titleOf(row)}`} icon={ChevronRight} onClick={() => setDetailRow(row)} /> : null}
                       </div>
                     </td>
                   </tr>
@@ -1007,7 +1138,10 @@ export function DataTable<T>({
           }}>
             <div className="fp-card-head">
               <strong>{visibleColumns[0]?.render(row)}</strong>
-              <IconButton label={`Copy ID ${idOf(row)}`} icon={Copy} onClick={() => void copyIds([idOf(row)])} />
+              {/* The copy control must not also open the detail drawer. */}
+              <span onClick={(event) => event.stopPropagation()}>
+                <IconButton label={`Copy ID ${idOf(row)}`} icon={Copy} onClick={() => void copyIds([idOf(row)])} />
+              </span>
             </div>
             {visibleColumns.slice(1).map((column) => (
               <div key={column.key} className="fp-card-row">
@@ -1023,39 +1157,55 @@ export function DataTable<T>({
       </div>
 
       <div id={`${id}-pagination`} className="fp-pagination" tabIndex={-1}>
-        <label className="fp-page-size">
-          Rows per page
-          <select
-            className="field-input select-input"
-            value={controller.pageSize}
-            onChange={(event) => controller.setPageSize(Number(event.target.value))}
-            aria-label="Rows per page"
-          >
-            {[10, 25, 50].map((size) => <option key={size} value={size}>{size}</option>)}
-          </select>
-        </label>
-        <span className="pagination-count">
-          {controller.range.start}–{controller.range.end} of {controller.totalBeforePaging}
-        </span>
-        <div className="pagination-actions">
-          <button type="button" className="btn btn-secondary" onClick={() => controller.setPage(controller.range.page - 1)} disabled={controller.range.page === 0} aria-label="Previous page">
-            <ChevronLeft aria-hidden="true" /> Previous
-          </button>
-          <span className="pagination-count">{controller.range.page + 1} / {controller.range.pageCount}</span>
-          <button
-            type="button"
-            className="btn btn-secondary"
-            onClick={() => controller.setPage(Math.min(controller.range.page + 1, controller.range.pageCount - 1))}
-            disabled={controller.range.page + 1 >= controller.range.pageCount}
-            aria-label="Next page"
-          >
-            Next <ChevronRight aria-hidden="true" />
-          </button>
-        </div>
+        {serverPagination ? (
+          <Pagination
+            page={Math.min(serverPagination.page, Math.max(0, Math.ceil(serverPagination.total / Math.max(1, serverPagination.pageSize)) - 1))}
+            pageSize={serverPagination.pageSize}
+            total={serverPagination.total}
+            onPage={serverPagination.onPage}
+            label={serverPagination.label ?? `server pages of ${caption.toLowerCase()}`}
+          />
+        ) : (
+          <>
+            <label className="fp-page-size">
+              Rows per page
+              <select
+                className="field-input select-input"
+                value={controller.pageSize}
+                onChange={(event) => controller.setPageSize(Number(event.target.value))}
+                aria-label="Rows per page"
+              >
+                {[10, 25, 50].map((size) => <option key={size} value={size}>{size}</option>)}
+              </select>
+            </label>
+            <span className="pagination-count">
+              {controller.range.start}–{controller.range.end} of {controller.totalBeforePaging}
+            </span>
+            <div className="pagination-actions">
+              <button type="button" className="btn btn-secondary" onClick={() => controller.setPage(controller.range.page - 1)} disabled={controller.range.page === 0} aria-label="Previous page">
+                <ChevronLeft aria-hidden="true" /> Previous
+              </button>
+              <span className="pagination-count">{controller.range.page + 1} / {controller.range.pageCount}</span>
+              <button
+                type="button"
+                className="btn btn-secondary"
+                onClick={() => controller.setPage(Math.min(controller.range.page + 1, controller.range.pageCount - 1))}
+                disabled={controller.range.page + 1 >= controller.range.pageCount}
+                aria-label="Next page"
+              >
+                Next <ChevronRight aria-hidden="true" />
+              </button>
+            </div>
+          </>
+        )}
       </div>
 
       {renderDetail ? (
-        <Drawer open={Boolean(detailRow)} title="Record details" onClose={() => setDetailRow(null)}>
+        <Drawer
+          open={Boolean(detailRow)}
+          title={detailRow ? `Details · ${titleOf(detailRow)}` : 'Record details'}
+          onClose={() => setDetailRow(null)}
+        >
           {detailRow ? renderDetail(detailRow) : null}
         </Drawer>
       ) : null}
@@ -1089,9 +1239,18 @@ export class FeatureErrorBoundary extends Component<
   BoundaryState
 > {
   state: BoundaryState = { error: null }
+  private resetKey = 0
 
   static getDerivedStateFromError(error: Error): BoundaryState {
     return { error }
+  }
+
+  private reset = (): void => {
+    // A new key is what actually remounts the failed subtree; clearing the
+    // error alone would re-render the component that threw in the first place.
+    this.resetKey += 1
+    this.setState({ error: null })
+    this.props.onReset?.()
   }
 
   componentDidCatch(error: Error, info: ErrorInfo) {
@@ -1099,22 +1258,14 @@ export class FeatureErrorBoundary extends Component<
   }
 
   render() {
-    if (!this.state.error) return this.props.children
+    if (!this.state.error) return <Fragment key={this.resetKey}>{this.props.children}</Fragment>
     return (
       <div className="state-box" role="alert">
         <div>
           <span className="state-icon is-error" aria-hidden="true"><CircleAlert /></span>
           <p className="state-box-text state-box-error">This screen could not be displayed.</p>
           <p className="state-box-detail">Your session is still active. Reset the screen to try again.</p>
-          <button
-            type="button"
-            className="btn btn-secondary"
-            style={{ marginTop: '0.8rem' }}
-            onClick={() => {
-              this.setState({ error: null })
-              this.props.onReset?.()
-            }}
-          >
+          <button type="button" className="btn btn-secondary fp-boundary-reset" onClick={this.reset}>
             <RefreshCw aria-hidden="true" /> Reset screen
           </button>
         </div>

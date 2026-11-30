@@ -7,8 +7,10 @@ import {
   filterRows,
   isResponseTooLarge,
   isRetryableStatus,
+  MAX_RESPONSE_BYTES,
   paginate,
   pageRange,
+  responseSizeBytes,
   retryDelay,
   sessionRemainingMs,
   sortRows,
@@ -396,7 +398,8 @@ export function useCachedQuery<T>(
             timeout: options.timeout ?? 12000,
           })
           if (isResponseTooLarge(response.data)) {
-            throw new Error('That response is too large to display safely. Ask for a narrower date range.')
+            const size = Math.round(responseSizeBytes(response.data) / 1024)
+            throw new Error(`The server returned about ${size} KB of data, above the ${Math.round(MAX_RESPONSE_BYTES / 1024)} KB display limit. Nothing was cached or shown; narrow the filters or ask your provider to paginate this response.`)
           }
           return response
         } catch (caught) {

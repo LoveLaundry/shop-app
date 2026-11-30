@@ -1,11 +1,10 @@
 import { Link } from 'react-router-dom'
-import { ArrowRight, BadgeCheck, Building2, Info, ShieldCheck, Store, WashingMachine } from 'lucide-react'
+import { ArrowRight, BadgeCheck, Info, ShieldCheck, Store, WashingMachine } from 'lucide-react'
 import { appConfig } from '../config/app'
 import { useAuth } from '../auth/AuthContext'
 
 export function AboutPage() {
   const { isAuthenticated } = useAuth()
-  const isShop = appConfig.clientType === 'SHOP'
 
   return (
     <main className="about-layout">
@@ -37,9 +36,8 @@ export function AboutPage() {
           <p className="auth-subtitle">{appConfig.tagline}</p>
 
           <p className="about-copy">
-            {isShop
-              ? 'This portal gives your shop a clear, scoped view of orders, bills and balances with the laundry account you sign in under.'
-              : 'This portal gives your property a clear, scoped view of gate passes, linen tags, deliveries and invoices with the laundry account you sign in under.'}
+            This portal gives your shop a clear, scoped view of orders, bills and balances with
+            the laundry account you sign in under.
           </p>
 
           <p className="about-copy">
@@ -53,11 +51,8 @@ export function AboutPage() {
               <dd>{appConfig.title}</dd>
             </div>
             <div>
-              <dt>
-                {isShop ? <Store size={12} aria-hidden="true" /> : <Building2 size={12} aria-hidden="true" />}
-                {' '}Account type
-              </dt>
-              <dd>{isShop ? 'Shop' : 'Hotel'}</dd>
+              <dt><Store size={12} aria-hidden="true" /> Account type</dt>
+              <dd>Shop</dd>
             </div>
             <div>
               <dt><ShieldCheck size={12} aria-hidden="true" /> Operator</dt>

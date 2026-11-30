@@ -1,7 +1,7 @@
 import axios from 'axios'
 import { clearSession, getToken } from '../session'
 
-/** Sign-in, session status, and hotel client auth. */
+/** Shop client sign-in and session status. */
 export const authApi = axios.create({
   // Same origin in production: nginx proxies /api/user to user-service.
   baseURL: import.meta.env.VITE_USER_API_URL ?? '/api/user',
@@ -9,7 +9,7 @@ export const authApi = axios.create({
   headers: { 'Content-Type': 'application/json' },
 })
 
-/** Operational data (bills, gate passes, linens, ...). */
+/** Operational data (account summary, bills and orders). */
 export const dataApi = axios.create({
   // Same origin in production: nginx proxies /api/bills to bill_service.
   baseURL: import.meta.env.VITE_BILL_API_URL ?? '/api/bills',

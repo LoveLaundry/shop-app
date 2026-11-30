@@ -14,7 +14,7 @@ import {
   type SessionUser,
 } from '../session'
 import { clearFeatureCache } from '../features/feature-pack/hooks'
-import { isGenericRole, normalizeAssociations, normalizeRole } from '../features/feature-pack/utils'
+import { isShopRole, normalizeAssociations, normalizeRole } from '../features/feature-pack/utils'
 import { loadAssociations, switchLaundry as switchLaundryRequest, type Association } from './associations'
 
 interface SignInInput {
@@ -55,7 +55,7 @@ const AuthContext = createContext<AuthValue | null>(null)
  */
 function shopRole(raw: unknown): 'SHOP_ADMIN' | 'SHOP_STAFF' {
   const role = String(raw ?? '').toUpperCase()
-  if (isGenericRole(role)) {
+  if (!isShopRole(role)) {
     throw new Error('This account does not have a shop-scoped role. Ask your administrator for shop credentials.')
   }
   return normalizeRole(role)
@@ -88,9 +88,8 @@ function laundryChoicesFrom(error: unknown): Association[] | null {
   if (!detail || typeof detail !== 'object') return null
   const payload = detail as { code?: string; laundries?: unknown }
   if (payload.code !== 'laundry_required' || !Array.isArray(payload.laundries)) return null
-  // The multi-laundry 409 only identifies the candidates. It may omit status
-  // and role, so normalise them to ACTIVE / SHOP_STAFF for display only. The
-  // server still enforces the real membership when one is selected.
+  // The multi-laundry 409 only identifies candidates. Missing status or role
+  // stays missing in the UI; the server decides membership when one is chosen.
   return normalizeAssociations(payload.laundries)
 }
 
@@ -119,8 +118,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       ? {
           auth_id: username.trim(),
           password,
-          // Sending the side keeps a shop login and a hotel login that share a
-          // username from being treated as ambiguous with each other.
+          // The server receives the account side explicitly; it is never
+          // inferred from the username or from another portal's request.
           client_type: appConfig.clientType,
           ...(laundryId ? { laundry_id: laundryId } : {}),
         }

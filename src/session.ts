@@ -9,7 +9,7 @@ export interface SessionUser {
   name: string
   role: string
   laundry?: string
-  /** Hotel name — only ever set for client sessions. */
+  /** Customer/shop account name returned by auth and used as the query scope. */
   clientName?: string
 }
 

@@ -5,26 +5,23 @@ import {
   CircleAlert,
   CircleCheck,
   ClipboardList,
-  FileText,
   Inbox,
   Info,
   LayoutDashboard,
+  ListChecks,
   LoaderCircle,
   Package,
   ReceiptText,
   RefreshCw,
-  Shirt,
-  Ticket,
-  Truck,
   Wallet,
 } from 'lucide-react'
 
 function headerIcon(title: string): LucideIcon {
   const value = title.toLowerCase()
   if (value.includes('bill') || value.includes('invoice')) return ReceiptText
-  if (value.includes('order') || value.includes('deliver')) return Package
-  if (value.includes('linen')) return Shirt
-  if (value.includes('gate')) return Ticket
+  if (value.includes('order')) return Package
+  if (value.includes('feature') || value.includes('guide')) return ListChecks
+  if (value.includes('about')) return Info
   if (value.includes('account') || value.includes('overview')) return LayoutDashboard
   return Activity
 }
@@ -33,11 +30,7 @@ function statIcon(label: string): LucideIcon {
   const value = label.toLowerCase()
   if (value.includes('balance') || value.includes('amount') || value.includes('due')) return Wallet
   if (value.includes('bill') || value.includes('invoice')) return ReceiptText
-  if (value.includes('order')) return Package
-  if (value.includes('linen') || value.includes('piece')) return Shirt
-  if (value.includes('deliver')) return Truck
-  if (value.includes('gate')) return Ticket
-  if (value.includes('receiv') || value.includes('issued')) return FileText
+  if (value.includes('order') || value.includes('piece')) return Package
   return ClipboardList
 }
 

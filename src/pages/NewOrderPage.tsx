@@ -1,4 +1,4 @@
-import { useMemo, useState, type FormEvent } from 'react'
+import { useMemo, useRef, useState, type FormEvent } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { ArrowLeft, ArrowRight, Plus, Send, Trash2 } from 'lucide-react'
 import {
@@ -39,6 +39,8 @@ export function NewOrderPage() {
   const [step, setStep] = useState(0)
   const [error, setError] = useState<string | null>(null)
   const [showAllErrors, setShowAllErrors] = useState(false)
+  // The same key must be reused when a failed write is retried.
+  const orderKey = useRef<string | null>(null)
 
   const errors = useMemo(() => validateOrderLines(lines), [lines])
   const validation = useFieldValidation(errors)
@@ -81,6 +83,7 @@ export function NewOrderPage() {
     setStep(0)
     setError(null)
     setShowAllErrors(false)
+    orderKey.current = null
     toast('Order form reset.', 'info')
   }
 
@@ -107,20 +110,35 @@ export function NewOrderPage() {
     if (step !== 1) return
 
     // 36, 96, 97 — one idempotency key per logical order, reused by retries.
-    const key = makeIdempotencyKey()
+    orderKey.current ??= makeIdempotencyKey()
+    const key = orderKey.current
     const items = lines.map((line) => ({
       item_name: line.item_name.trim(),
       quantity: Number(line.quantity),
       unit: line.unit.trim() || 'pcs',
     }))
-    const sent = await guard.run(key, async () => {
-      setStep(2)
-      announce('Order queued. You can return to the order list while it sends.')
-      queueOrder({ items, notes: notes.trim() || null }, `${pluralize(items.length, 'line')} · ${items.length} item types`, key)
-      draft.discard()
-      navigate('/orders', { replace: true, state: { created: true } })
-    })
-    if (!sent) setError('This order is already being sent. Wait for the confirmation before trying again.')
+    try {
+      const sent = await guard.run(key, async () => {
+        setStep(2)
+        announce('Waiting for the server to confirm this order.')
+        const result = await queueOrder({ items, notes: notes.trim() || null }, `${pluralize(items.length, 'line')} · ${items.length} item types`, key)
+        if (!result.ok) throw new Error(result.error ?? 'The order was not confirmed.')
+        draft.discard()
+        orderKey.current = null
+        navigate('/orders', {
+          replace: true,
+          state: { created: true, orderId: result.id, orderStatus: result.status },
+        })
+      })
+      if (!sent) setError('This order is already being sent. Wait for the confirmation before trying again.')
+    } catch (caught) {
+      // The write is saved locally with its idempotency key; no success is
+      // claimed until the POST resolves, and the user can retry here or later.
+      setStep(1)
+      setError(normalizeError(caught))
+      guard.reset()
+      announce('The server did not confirm the order. It is saved for retry.')
+    }
   }
 
   const visibleErrors = showAllErrors ? errors : {}
@@ -288,15 +306,15 @@ export function NewOrderPage() {
         )}
 
         {error ? (
-          <Notice tone="danger" title="Check the order before sending">
-            {normalizeError(error)}
+          <Notice tone="danger" title="Order not confirmed">
+            {normalizeError(error)} The order stays on this device; you can retry here or from the Orders screen.
           </Notice>
         ) : null}
 
         <div className="flex flex-wrap gap-3">
           <button type="submit" disabled={guard.busy || (step === 0 && !isValid)} className="btn btn-primary">
             <Send />
-            {guard.busy ? 'Sending…' : step === 0 ? 'Review order' : step === 1 ? 'Send order' : 'Queued'}
+            {guard.busy ? 'Waiting for confirmation…' : step === 0 ? 'Review order' : 'Send order'}
           </button>
           <button
             type="button"

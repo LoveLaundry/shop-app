@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useLocation } from 'react-router-dom'
-import { Plus, RefreshCw } from 'lucide-react'
+import { Copy, Plus, RefreshCw } from 'lucide-react'
 import { formatDate, formatNumber, useCachedQuery, useFeature } from '../features/feature-pack'
 import {
   DataTable,
+  IconButton,
   LastUpdated,
   ToneChip,
   TooltipText,
@@ -11,7 +12,7 @@ import {
 } from '../features/feature-pack/components'
 import { aggregateItems, normalizeItems, receivedPiecesFromItems } from '../features/feature-pack/utils'
 import { useGlobalRefresh, usePageShortcuts } from '../features/feature-pack/hooks'
-import { Notice, PageHeader, Pagination } from '../ui/kit'
+import { Notice, PageHeader } from '../ui/kit'
 
 interface ShopOrderItem {
   item_name?: string
@@ -36,6 +37,12 @@ interface Response {
   items: ShopOrder[]
 }
 
+interface CreatedState {
+  created?: boolean
+  orderId?: string
+  orderStatus?: string
+}
+
 const PAGE_SIZE = 50
 
 /** Received always comes from items[].received_qty — never from sent totals. */
@@ -43,12 +50,15 @@ function receivedPieces(order: ShopOrder): number {
   return receivedPiecesFromItems(order.items)
 }
 
-function OrderDetail({ order }: { order: ShopOrder }) {
+function OrderDetail({ order, onCopy }: { order: ShopOrder; onCopy: (value: string) => void }) {
   const aggregate = aggregateItems(order.items)
   return (
     <div className="fp-detail">
       <p className="text-xs uppercase tracking-wide text-slate-400">Order</p>
-      <p className="text-lg font-semibold text-slate-900">{order.gate_pass_number}</p>
+      <div className="fp-detail-id">
+        <p className="text-lg font-semibold text-slate-900">{order.gate_pass_number || order.id}</p>
+        <IconButton label={`Copy order ID ${order.gate_pass_number || order.id}`} icon={Copy} onClick={() => onCopy(order.gate_pass_number || order.id)} />
+      </div>
       <div className="fp-detail-grid">
         <div><span>Raised</span><strong>{formatDate(order.receiving_date)}</strong></div>
         <div><span>Sent</span><strong>{formatNumber(aggregate.sent)} pieces</strong></div>
@@ -84,7 +94,8 @@ function OrderDetail({ order }: { order: ShopOrder }) {
 
 export function OrdersPage() {
   const location = useLocation()
-  const created = Boolean((location.state as { created?: boolean } | null)?.created)
+  const createdState = (location.state as CreatedState | null) ?? {}
+  const created = Boolean(createdState.created)
   const [page, setPage] = useState(0)
   const { toast, publishNotifications, pendingOrders, retryOrder } = useFeature()
   const { data, error, loading, revalidating, updatedAt, reload } = useCachedQuery<Response>('/client-portal/shop/orders', {
@@ -108,11 +119,11 @@ export function OrdersPage() {
       }] : []),
       ...(pendingOrders.length > 0 ? pendingOrders.map((order) => ({
         id: `pending-${order.id}`,
-        title: order.status === 'failed' ? 'Order could not be sent' : 'Order is being sent',
-        detail: order.label,
+        title: order.status === 'failed' ? 'Order not confirmed by the server' : 'Order awaiting server confirmation',
+        detail: order.error ? `${order.label} · ${order.error}` : order.label,
         tone: (order.status === 'failed' ? 'warning' : 'info') as 'warning' | 'info',
         actionLabel: order.status === 'failed' ? 'Retry now' : undefined,
-        onAction: order.status === 'failed' ? () => retryOrder(order.id) : undefined,
+        onAction: order.status === 'failed' ? () => void retryOrder(order.id) : undefined,
       })) : []),
     ])
   }, [orders, pendingOrders, publishNotifications, retryOrder])
@@ -181,8 +192,10 @@ export function OrdersPage() {
       <PageHeader title="Orders" subtitle="What you sent, and what the laundry has counted in" />
 
       {created ? (
-        <Notice tone="success" title="Order sent" action={<Link to="/orders" className="btn btn-ghost">Dismiss</Link>}>
-          Your order is with the laundry. It stays in draft until they confirm receipt.
+        <Notice tone="success" title="Order confirmed by the server" action={<Link to="/orders" className="btn btn-ghost">Dismiss</Link>}>
+          {createdState.orderId ? <>Order ID: <strong>{createdState.orderId}</strong>. </> : null}
+          {createdState.orderStatus ? <>Status: <strong>{createdState.orderStatus.replaceAll('_', ' ')}</strong>. </> : null}
+          Received counts appear once the laundry confirms the delivery.
         </Notice>
       ) : null}
 
@@ -190,9 +203,12 @@ export function OrdersPage() {
         <div className="fp-pending-list" role="status">
           {pendingOrders.map((order) => (
             <div key={order.id} className="fp-pending-row">
-              <span>{order.status === 'failed' ? 'Could not send' : 'Sending'} · {order.label}</span>
+              <span>
+                {order.status === 'failed' ? 'Not confirmed' : 'Awaiting confirmation'} · {order.label}
+                {order.error ? <span className="fp-pending-error"> · {order.error}</span> : null}
+              </span>
               {order.status === 'failed' ? (
-                <button type="button" className="btn btn-secondary" onClick={() => retryOrder(order.id)}>Retry</button>
+                <button type="button" className="btn btn-secondary" onClick={() => void retryOrder(order.id)}>Retry</button>
               ) : <span className="fp-muted">Waiting for the server…</span>}
             </div>
           ))}
@@ -204,6 +220,7 @@ export function OrdersPage() {
         <button type="button" className="btn btn-secondary" onClick={reload} aria-label="Refresh orders">
           <RefreshCw aria-hidden="true" /> Refresh
         </button>
+        <Link to="/bills" className="btn btn-secondary">View bills</Link>
         <Link to="/orders/new" className="btn btn-primary">
           <Plus />
           New order
@@ -228,17 +245,26 @@ export function OrdersPage() {
         emptyTitle="No orders yet"
         emptyDetail="Use New order to tell the laundry what you are sending."
         emptyAction={<Link to="/orders/new" className="btn btn-primary">Create an order</Link>}
-        renderDetail={(order) => <OrderDetail order={order} />}
-        onToast={toast}
-        toolbarExtra={
-          <Pagination
-            page={page}
-            pageSize={PAGE_SIZE}
-            total={data?.total ?? 0}
-            onPage={setPage}
-            label="server pages of orders"
+        renderDetail={(order) => (
+          <OrderDetail
+            order={order}
+            onCopy={(value) => {
+              void navigator.clipboard.writeText(value).then(
+                () => toast(`Copied ${value} to the clipboard.`, 'success'),
+                () => toast('Clipboard access was blocked. Copy is unavailable in this browser.', 'error'),
+              )
+            }}
           />
-        }
+        )}
+        detailTitle={(order) => order.gate_pass_number || order.id}
+        onToast={toast}
+        serverPagination={{
+          page,
+          pageSize: PAGE_SIZE,
+          total: data?.total ?? 0,
+          onPage: setPage,
+          label: 'server pages of orders',
+        }}
       />
     </>
   )

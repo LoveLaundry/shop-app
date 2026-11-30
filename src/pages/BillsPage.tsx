@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { RefreshCw } from 'lucide-react'
+import { Copy, RefreshCw } from 'lucide-react'
 import { formatDate, formatMoney, useCachedQuery, useFeature } from '../features/feature-pack'
 import {
   DataTable,
+  IconButton,
   LastUpdated,
   RetryInline,
   SkeletonRows,
@@ -13,19 +14,21 @@ import {
 } from '../features/feature-pack/components'
 import { aggregateItems, normalizeItems } from '../features/feature-pack/utils'
 import { useGlobalRefresh, usePageShortcuts } from '../features/feature-pack/hooks'
-import { PageHeader, Pagination } from '../ui/kit'
+import { PageHeader } from '../ui/kit'
 
 interface ShopBill {
   id: string
   bill_number: string | null
   created_at: string | null
   delivery_date: string | null
-  grand_total: number
-  paid_amount: number
-  balance: number
+  grand_total: number | string | null
+  paid_amount: number | string | null
+  balance: number | string | null
   payment_status: string
   status: string
   total_quantity?: number
+  /** Used only when the API supplies it; otherwise formatMoney defaults to LKR. */
+  currency?: string | null
 }
 
 interface BillLine {
@@ -47,9 +50,23 @@ interface Response {
 
 const PAGE_SIZE = 25
 const STATUSES = ['PENDING', 'ISSUED', 'PARTIALLY_PAID', 'PAID', 'CANCELLED']
+const OUTSTANDING_STATUSES = new Set(['PENDING', 'ISSUED', 'PARTIALLY_PAID', 'OVERDUE'])
+
+function amount(value: number | string | null | undefined): number {
+  const parsed = typeof value === 'string' ? Number(value) : (value ?? 0)
+  return Number.isFinite(parsed) ? parsed : 0
+}
+
+/** A real balance wins; if the API omits it, use only the statuses that mean due. */
+function hasOutstandingBalance(bill: ShopBill): boolean {
+  if (bill.balance !== null && bill.balance !== undefined && `${bill.balance}`.trim() !== '') {
+    return amount(bill.balance) > 0
+  }
+  return OUTSTANDING_STATUSES.has(String(bill.payment_status ?? '').toUpperCase())
+}
 
 /** The drawer fetches only the bill the user opened. */
-function BillDetailContent({ bill }: { bill: ShopBill }) {
+function BillDetailContent({ bill, onCopy }: { bill: ShopBill; onCopy: (value: string) => void }) {
   const { data, error, loading, reload } = useCachedQuery<BillDetail>(`/client-portal/shop/bills/${bill.id}`)
   const lines = normalizeItems(data?.items) as unknown as BillLine[]
   const totals = aggregateItems(data?.items)
@@ -60,11 +77,18 @@ function BillDetailContent({ bill }: { bill: ShopBill }) {
   return (
     <div className="fp-detail">
       <p className="text-xs uppercase tracking-wide text-slate-400">Bill</p>
-      <p className="text-lg font-semibold text-slate-900">{data?.bill_number ?? bill.bill_number ?? '—'}</p>
+      <div className="fp-detail-id">
+        <p className="text-lg font-semibold text-slate-900">{data?.bill_number ?? bill.bill_number ?? bill.id}</p>
+        <IconButton
+          label={`Copy bill ID ${data?.bill_number ?? bill.bill_number ?? bill.id}`}
+          icon={Copy}
+          onClick={() => onCopy(data?.bill_number ?? bill.bill_number ?? bill.id)}
+        />
+      </div>
       <div className="fp-detail-grid">
-        <div><span>Total</span><strong>{formatMoney(data?.grand_total ?? bill.grand_total)}</strong></div>
-        <div><span>Paid</span><strong>{formatMoney(data?.paid_amount ?? bill.paid_amount)}</strong></div>
-        <div><span>Balance</span><strong>{formatMoney(data?.balance ?? bill.balance)}</strong></div>
+        <div><span>Total</span><strong>{formatMoney(data?.grand_total ?? bill.grand_total, data?.currency ?? bill.currency)}</strong></div>
+        <div><span>Paid</span><strong>{formatMoney(data?.paid_amount ?? bill.paid_amount, data?.currency ?? bill.currency)}</strong></div>
+        <div><span>Balance</span><strong>{formatMoney(data?.balance ?? bill.balance, data?.currency ?? bill.currency)}</strong></div>
         <div><span>Raised</span><strong>{formatDate(data?.created_at ?? bill.created_at)}</strong></div>
       </div>
       <p className="fp-detail-subtitle">Line items · {totals.lines} lines · {totals.sent} pieces</p>
@@ -78,8 +102,8 @@ function BillDetailContent({ bill }: { bill: ShopBill }) {
                 <tr key={`${line.item_name ?? 'line'}-${index}`}>
                   <td>{line.item_name ?? '—'}</td>
                   <td className="tabular-nums">{line.quantity ?? ''}</td>
-                  <td className="tabular-nums">{line.unit_price === undefined ? '—' : formatMoney(line.unit_price)}</td>
-                  <td className="tabular-nums">{line.amount === undefined ? '—' : formatMoney(line.amount)}</td>
+                  <td className="tabular-nums">{line.unit_price === undefined ? '—' : formatMoney(line.unit_price, data?.currency ?? bill.currency)}</td>
+                  <td className="tabular-nums">{line.amount === undefined ? '—' : formatMoney(line.amount, data?.currency ?? bill.currency)}</td>
                 </tr>
               ))}
             </tbody>
@@ -94,6 +118,7 @@ function BillDetailContent({ bill }: { bill: ShopBill }) {
 export function BillsPage() {
   const [page, setPage] = useState(0)
   const [paymentStatus, setPaymentStatus] = useState('')
+  const [unpaidOnly, setUnpaidOnly] = useState(false)
   const { toast, publishNotifications } = useFeature()
   // This endpoint names its page cursor `offset` (not `skip`).
   const { data, error, loading, revalidating, updatedAt, reload } = useCachedQuery<Response>('/client-portal/shop/bills', {
@@ -106,18 +131,19 @@ export function BillsPage() {
   useGlobalRefresh(reload)
 
   const bills = useMemo(() => Array.isArray(data?.items) ? data.items : [], [data])
+  const outstandingBills = useMemo(() => bills.filter(hasOutstandingBalance), [bills])
+  const visibleBills = unpaidOnly ? outstandingBills : bills
 
   useEffect(() => {
-    const unpaid = bills.filter((bill) => Number(bill.balance) > 0).length
-    publishNotifications('bills', unpaid > 0 ? [{
+    publishNotifications('bills', outstandingBills.length > 0 ? [{
       id: 'bills-unpaid',
-      title: `${unpaid} bill${unpaid === 1 ? '' : 's'} with a balance`,
-      detail: 'Open bills still show an outstanding amount.',
+      title: `${outstandingBills.length} bill${outstandingBills.length === 1 ? '' : 's'} with a balance`,
+      detail: 'These bills show an outstanding amount on this page.',
       tone: 'warning' as const,
-      actionLabel: 'Filter unpaid bills',
-      onAction: () => setPaymentStatus('PARTIALLY_PAID'),
+      actionLabel: 'Show outstanding on this page',
+      onAction: () => setUnpaidOnly(true),
     }] : [])
-  }, [bills, publishNotifications])
+  }, [outstandingBills.length, publishNotifications])
 
   const columns: TableColumn<ShopBill>[] = [
     {
@@ -137,7 +163,7 @@ export function BillsPage() {
     {
       key: 'total',
       header: 'Total',
-      render: (bill) => formatMoney(bill.grand_total),
+      render: (bill) => formatMoney(bill.grand_total, bill.currency),
       exportValue: (bill) => bill.grand_total,
       sortable: true,
       align: 'right',
@@ -145,7 +171,7 @@ export function BillsPage() {
     {
       key: 'paid',
       header: 'Paid',
-      render: (bill) => formatMoney(bill.paid_amount),
+      render: (bill) => formatMoney(bill.paid_amount, bill.currency),
       exportValue: (bill) => bill.paid_amount,
       sortable: true,
       align: 'right',
@@ -153,7 +179,7 @@ export function BillsPage() {
     {
       key: 'balance',
       header: 'Balance',
-      render: (bill) => formatMoney(bill.balance),
+      render: (bill) => formatMoney(bill.balance, bill.currency),
       exportValue: (bill) => bill.balance,
       sortable: true,
       align: 'right',
@@ -171,9 +197,9 @@ export function BillsPage() {
     switch (key) {
       case 'bill': return bill.bill_number ?? bill.id
       case 'raised': return bill.created_at ?? ''
-      case 'total': return bill.grand_total
-      case 'paid': return bill.paid_amount
-      case 'balance': return bill.balance
+      case 'total': return amount(bill.grand_total)
+      case 'paid': return amount(bill.paid_amount)
+      case 'balance': return amount(bill.balance)
       default: return bill.payment_status
     }
   }
@@ -187,11 +213,12 @@ export function BillsPage() {
         <button type="button" className="btn btn-secondary" onClick={reload} aria-label="Refresh bills">
           <RefreshCw aria-hidden="true" /> Refresh
         </button>
+        <Link to="/orders" className="btn btn-secondary">Review orders</Link>
       </div>
 
       <div className="panel panel-pad mb-4 fp-filter-panel">
         <label className="block max-w-xs">
-          <span className="field-label">Filter by payment status</span>
+          <span className="field-label">Filter by payment status (server)</span>
           <select
             className="field-input select-input"
             value={paymentStatus}
@@ -205,13 +232,21 @@ export function BillsPage() {
             {STATUSES.map((value) => <option key={value} value={value}>{value.replaceAll('_', ' ')}</option>)}
           </select>
         </label>
-        <p className="panel-note">Search, dates and sorting apply to the current server page.</p>
+        <label className="fp-local-filter">
+          <input
+            type="checkbox"
+            checked={unpaidOnly}
+            onChange={(event) => setUnpaidOnly(event.target.checked)}
+          />
+          Outstanding balance only (this page)
+        </label>
+        <p className="panel-note">The status filter is sent to the server. Search, dates and sorting apply only to the current server page.</p>
       </div>
 
       <DataTable
         id="bills"
         caption="Bills for the active shop account"
-        rows={bills}
+        rows={visibleBills}
         columns={columns}
         idOf={(bill) => bill.id}
         searchable={[(bill) => bill.bill_number ?? '', (bill) => bill.id, (bill) => bill.payment_status]}
@@ -223,20 +258,30 @@ export function BillsPage() {
         loading={loading && bills.length === 0}
         error={error}
         onRetry={reload}
-        emptyTitle={paymentStatus ? 'No bills with that status' : 'No bills yet'}
-        emptyDetail={paymentStatus ? 'Choose a different status to see more records.' : 'Invoices raised by your provider will appear here.'}
+        emptyTitle={paymentStatus ? 'No bills with that status' : unpaidOnly ? 'No outstanding bills on this page' : 'No bills yet'}
+        emptyDetail={paymentStatus ? 'Choose a different status to see more records.' : unpaidOnly ? 'Clear this local filter to see all bills on the page.' : 'Invoices raised by your provider will appear here.'}
         emptyAction={<Link to="/orders" className="btn btn-secondary">Review orders</Link>}
-        renderDetail={(bill) => <BillDetailContent bill={bill} />}
-        onToast={toast}
-        toolbarExtra={
-          <Pagination
-            page={page}
-            pageSize={PAGE_SIZE}
-            total={data?.total ?? 0}
-            onPage={setPage}
-            label="server pages of bills"
+        renderDetail={(bill) => (
+          <BillDetailContent
+            bill={bill}
+            onCopy={(value) => {
+              void navigator.clipboard.writeText(value).then(
+                () => toast(`Copied ${value} to the clipboard.`, 'success'),
+                () => toast('Clipboard access was blocked. Copy is unavailable in this browser.', 'error'),
+              )
+            }}
           />
-        }
+        )}
+        detailTitle={(bill) => bill.bill_number ?? bill.id}
+        onToast={toast}
+        externalStatusFilter
+        serverPagination={{
+          page,
+          pageSize: PAGE_SIZE,
+          total: data?.total ?? 0,
+          onPage: setPage,
+          label: 'server pages of bills',
+        }}
       />
     </>
   )

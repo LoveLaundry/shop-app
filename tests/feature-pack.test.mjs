@@ -16,7 +16,7 @@ async function loadTs(relativePath) {
 const u = await loadTs('utils.ts')
 const { FEATURE_MANIFEST, filterFeatures } = await loadTs('manifest.ts')
 
-test('manifest ships exactly 100 uniquely numbered features', () => {
+test('manifest has exactly 100 uniquely numbered entries', () => {
   assert.equal(FEATURE_MANIFEST.length, 100)
   assert.equal(new Set(FEATURE_MANIFEST.map((f) => f.id)).size, 100)
   assert.deepEqual(FEATURE_MANIFEST.map((f) => f.id), Array.from({ length: 100 }, (_, i) => i + 1))
@@ -24,13 +24,17 @@ test('manifest ships exactly 100 uniquely numbered features', () => {
   assert.equal(filterFeatures('', 'Shell').length > 0, true)
 })
 
-test('association candidates default to ACTIVE and a shop role', () => {
+test('association candidates preserve only fields the server returned', () => {
   const [row] = u.normalizeAssociations([{ laundry_id: 'L1', laundry_name: 'Central' }])
-  assert.equal(row.status, 'ACTIVE')
-  assert.equal(row.role_id, 'SHOP_STAFF')
+  assert.equal(row.status, null)
+  assert.equal(row.role_id, null)
   assert.equal(row.client_type, 'SHOP')
   assert.equal(u.isActiveAssociation(row), true)
+  assert.equal(u.associationStatusLabel(row), 'Status pending verification')
+  assert.equal(u.associationRoleLabel(row), 'Role not supplied')
   assert.equal(u.isActiveAssociation({ ...row, status: 'SUSPENDED' }), false)
+  assert.equal(u.associationStatusLabel({ ...row, status: 'SUSPENDED' }), 'SUSPENDED')
+  assert.equal(u.associationRoleLabel({ ...row, role_id: 'SHOP_ADMIN' }), 'Shop admin')
   assert.equal(u.normalizeAssociations(null).length, 0)
 })
 
@@ -98,6 +102,17 @@ test('errors, cache keys, exports and guards are deterministic', () => {
   assert.equal(u.isRetryableStatus(400), false)
   assert.equal(u.isResponseTooLarge('x'.repeat(30), 10), true)
   assert.match(u.makeIdempotencyKey('shop-order'), /^shop-order-/)
+})
+
+test('money and order-result helpers use only returned values', () => {
+  assert.match(u.formatMoney(1234.5, 'LKR'), /1,234\.50/)
+  assert.equal(u.formatMoney('not-a-number', 'LKR'), '—')
+  assert.match(u.formatMoney(12, 'not a code'), /^LKR/)
+  assert.deepEqual(u.extractOrderResult({ id: 'A1', status: 'DRAFT' }), { id: 'A1', status: 'DRAFT' })
+  assert.deepEqual(u.extractOrderResult({ order: { order_id: 'B2', order_status: 'RECEIVED' } }), { id: 'B2', status: 'RECEIVED' })
+  assert.deepEqual(u.extractOrderResult(null), {})
+  assert.equal(u.responseSizeBytes('abc'), 5)
+  assert.equal(u.isResponseTooLarge({ value: 'x'.repeat(20) }, 10), true)
 })
 
 test('session and form helpers cover expiry, strength and validation', () => {

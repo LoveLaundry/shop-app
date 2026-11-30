@@ -1,24 +1,28 @@
 # Shop Counter
 
-Billing and day close for shop customers. Standalone app for our own staff;
-it talks to the existing services and owns no data of its own.
+Shop portal for customers of LoveLaundry. It talks to the existing services;
+all business records stay in those services. Local storage is used only for the
+session, draft order text, display preferences and unsent-order retries.
 
 - **Deploy target:** shop.lovelaundry.lk
 - **Dev port:** 5174
-- **Sign-in:** `POST /auth/login`
+- **Sign-in:** `POST /client/auth/login` with `client_type: SHOP`
 - **Session storage:** `ll_shop_session` (namespaced — never shared with another app)
+- **Feature guide:** `/features`, reachable from the sidebar and command palette
 
 ## Rules this app must keep
 
-1. The tenant comes from the JWT only, never from a URL, body or query string.
+1. The tenant comes from the server-confirmed account session, never from a guessed URL, body or query value.
 2. Money is computed by `bill_service`. This app never re-adds totals.
-3. Nothing is written to a new collection. If the API cannot do it, the API is
-   extended first.
+3. Orders are written only through the existing `POST /client-portal/shop/orders`. A local queue entry is not a confirmed order; success is shown only after the POST resolves.
+4. No feature assumes an endpoint that is not wired in this app. Gate passes, linen tags, deliveries and separate invoices belong to other portals.
+5. Association candidates from a 409 show only fields the server returned. Missing status or role is labelled as pending verification or not supplied.
 
 ## Run
 
 ```bash
 npm install
 npm run dev     # http://localhost:5174
+npm test        # Node tests for theme contrast and pure feature helpers
 npm run build   # tsc --noEmit && vite build
 ```

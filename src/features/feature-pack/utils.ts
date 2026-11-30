@@ -13,8 +13,10 @@ export interface AssociationView {
   laundry_name: string
   client_name: string
   client_type: string
-  role_id: string
-  status: string
+  /** Null means the API did not supply a role; never guess one on its behalf. */
+  role_id: string | null
+  /** Null means the API did not supply a status; the server stays authoritative. */
+  status: string | null
 }
 
 export interface TableFilter<T> {
@@ -45,14 +47,26 @@ export function normalizeText(value: unknown, fallback = ''): string {
   return text || fallback
 }
 
-export function formatMoney(value: number | string | null | undefined, currency = 'LKR'): string {
+/** Only a real ISO code is safe to pass to Intl; otherwise keep the default. */
+export function normalizeCurrency(value: unknown, fallback = 'LKR'): string {
+  const code = normalizeText(value).toUpperCase()
+  return /^[A-Z]{3}$/.test(code) ? code : fallback
+}
+
+export function formatMoney(value: number | string | null | undefined, currency: unknown = 'LKR'): string {
   const amount = typeof value === 'string' ? Number(value) : (value ?? 0)
   if (!Number.isFinite(amount)) return '—'
-  return new Intl.NumberFormat('en-LK', {
-    style: 'currency',
-    currency,
-    maximumFractionDigits: 2,
-  }).format(amount)
+  const code = normalizeCurrency(currency)
+  try {
+    return new Intl.NumberFormat('en-LK', {
+      style: 'currency',
+      currency: code,
+      maximumFractionDigits: 2,
+    }).format(amount)
+  } catch {
+    // Unknown-but-shaped-like-valid codes still must not crash a money screen.
+    return `${code} ${amount.toFixed(2)}`
+  }
 }
 
 export function formatNumber(value: number | string | null | undefined, maximumFractionDigits = 0): string {
@@ -156,16 +170,24 @@ export function friendlyRole(value: unknown): string {
   return role === 'SHOP_ADMIN' ? 'Shop admin' : 'Shop staff'
 }
 
-/** Normalise a 409 multi-laundry candidate that may omit status and role. */
+/**
+ * Normalise a 409 multi-laundry candidate that may omit status and role.
+ *
+ * Missing values stay missing: a candidate without a status is selectable
+ * because the server will decide at sign-in, while an explicitly inactive
+ * status is honoured here. A missing role is never replaced with a guess.
+ */
 export function normalizeAssociation(raw: unknown): AssociationView {
   const row = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>
+  const status = normalizeText(row.status).toUpperCase()
+  const role = normalizeText(row.role_id).toUpperCase()
   return {
     laundry_id: normalizeText(row.laundry_id),
     laundry_name: normalizeText(row.laundry_name, normalizeText(row.laundry_id, 'Laundry')),
     client_name: normalizeText(row.client_name),
     client_type: normalizeText(row.client_type, 'SHOP').toUpperCase(),
-    role_id: normalizeRole(row.role_id),
-    status: normalizeStatus(row.status),
+    role_id: role && isShopRole(role) ? role : null,
+    status: status || null,
   }
 }
 
@@ -174,8 +196,17 @@ export function normalizeAssociations(raw: unknown): AssociationView[] {
   return raw.map(normalizeAssociation).filter((item) => Boolean(item.laundry_id))
 }
 
+/** An omitted status leaves the choice to the server; a known bad one blocks it. */
 export function isActiveAssociation(item: AssociationView): boolean {
-  return item.status === 'ACTIVE'
+  return item.status === null || item.status === 'ACTIVE'
+}
+
+export function associationStatusLabel(item: AssociationView): string {
+  return item.status ? item.status.replaceAll('_', ' ') : 'Status pending verification'
+}
+
+export function associationRoleLabel(item: AssociationView): string {
+  return item.role_id ? friendlyRole(item.role_id) : 'Role not supplied'
 }
 
 export function clamp(value: number, min: number, max: number): number {
@@ -322,13 +353,41 @@ export function aggregateItems(value: unknown): ItemAggregate {
   }
 }
 
-/** Guard against accidentally caching a runaway response. */
-export function isResponseTooLarge(data: unknown, maxBytes = 2_000_000): boolean {
+/** Guard against accidentally caching a runaway response (size in UTF-8 bytes). */
+export const MAX_RESPONSE_BYTES = 2_000_000
+
+export function responseSizeBytes(data: unknown): number {
   try {
-    return JSON.stringify(data).length > maxBytes
+    const json = JSON.stringify(data)
+    if (json === undefined) return 0
+    return typeof TextEncoder === 'undefined' ? json.length : new TextEncoder().encode(json).byteLength
   } catch {
-    return true
+    // Unserialisable data cannot be safely cached either.
+    return Number.POSITIVE_INFINITY
   }
+}
+
+export function isResponseTooLarge(data: unknown, maxBytes = MAX_RESPONSE_BYTES): boolean {
+  return responseSizeBytes(data) > maxBytes
+}
+
+/** Read only identifiers the POST actually returned; never invent a receipt. */
+export function extractOrderResult(data: unknown): { id?: string; status?: string } {
+  if (!data || typeof data !== 'object') return {}
+  const record = data as Record<string, unknown>
+  const nested = record.order && typeof record.order === 'object'
+    ? (record.order as Record<string, unknown>)
+    : {}
+  const pick = (...keys: string[]): string | undefined => {
+    for (const key of keys) {
+      const value = normalizeText(record[key] ?? nested[key])
+      if (value) return value
+    }
+    return undefined
+  }
+  const id = pick('id', 'order_id', 'gate_pass_number', 'order_number')
+  const status = pick('status', 'order_status')
+  return { ...(id ? { id } : {}), ...(status ? { status } : {}) }
 }
 
 /** Stable idempotency key for a retry of the same logical write. */

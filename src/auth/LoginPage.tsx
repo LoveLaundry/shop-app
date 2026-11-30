@@ -5,7 +5,8 @@ import { appConfig } from '../config/app'
 import { AuthVisual } from '../ui/AuthVisual'
 import { Field, PasswordField, useFeature } from '../features/feature-pack'
 import {
-  friendlyRole,
+  associationRoleLabel,
+  associationStatusLabel,
   isActiveAssociation,
   normalizeError,
   validateLogin,
@@ -31,7 +32,7 @@ export function LoginPage() {
   if (isAuthenticated) return <Navigate to="/" replace />
 
   const isClient = appConfig.authKind === 'client'
-  const sideLabel = appConfig.clientType === 'SHOP' ? 'Shop login' : 'Hotel login'
+  const sideLabel = 'Shop login'
 
   async function attempt(laundryId?: string) {
     const key = `${username.trim()}:${password.length}:${laundryId ?? ''}`
@@ -100,18 +101,20 @@ export function LoginPage() {
                       disabled={guard.busy || !active}
                       onClick={() => void attempt(choice.laundry_id).catch(() => undefined)}
                       className="choice-button"
-                      aria-label={`${choice.laundry_name || choice.laundry_id}, ${friendlyRole(choice.role_id)}${active ? '' : ', suspended'}`}
+                      aria-label={`${choice.laundry_name || choice.laundry_id}, ${associationRoleLabel(choice)}, ${associationStatusLabel(choice)}`}
                     >
                       <span className="flex items-center gap-2">
                         <Building2 size={16} className="text-accent" aria-hidden="true" />
                         <span>
                           <span className="block font-medium">{choice.laundry_name || choice.laundry_id}</span>
                           <span className="block text-xs text-slate-400">
-                            {choice.client_name || 'Customer account'} · {friendlyRole(choice.role_id)}
+                            {choice.client_name || 'Customer account'} · {associationRoleLabel(choice)}
                           </span>
                         </span>
                       </span>
-                      {active ? <ArrowRight size={15} aria-hidden="true" /> : <span className="chip chip-danger">{choice.status.toLowerCase()}</span>}
+                      {active
+                        ? <ArrowRight size={15} aria-hidden="true" />
+                        : <span className="chip chip-danger">{associationStatusLabel(choice).toLowerCase()}</span>}
                     </button>
                   )
                 })}
@@ -177,7 +180,7 @@ export function LoginPage() {
                 </button>
 
                 <p className="auth-foot">
-                  Don't have an account? Contact your platform administrator.
+                  Need an account? <Link to="/register" className="text-link">Prepare an access request</Link>.
                 </p>
               </div>
             </form>

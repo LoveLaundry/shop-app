@@ -16,6 +16,7 @@ export function RegisterPage() {
   const errors = useMemo(() => validateAccessRequest(form), [form])
   const validation = useFieldValidation(errors)
   const errorList = submitted ? errors : {}
+  const invalid = Object.keys(errors).length > 0
 
   function update(key: keyof AccessRequestView, value: string) {
     setForm((current) => ({ ...current, [key]: value }))
@@ -135,20 +136,23 @@ export function RegisterPage() {
 
               <div className="fp-row-actions">
                 <button type="submit" className="btn btn-primary">Prepare request</button>
-                <button type="button" className="btn btn-secondary" onClick={() => void copyRequest()} disabled={Object.keys(errors).length > 0}>
+                <button type="button" className="btn btn-secondary" onClick={() => void copyRequest()} disabled={invalid}>
                   Copy details
                 </button>
-                <a
+                <button
+                  type="button"
                   className="btn btn-ghost"
-                  aria-disabled={Object.keys(errors).length > 0}
-                  onClick={(event) => {
-                    if (Object.keys(errors).length > 0) event.preventDefault()
-                  }}
-                  href={`mailto:?subject=${encodeURIComponent('Shop portal access request')}&body=${encodeURIComponent(summary())}`}
+                  disabled
+                  aria-describedby="request-email-note"
+                  title="No administrator email address is configured"
                 >
-                  <Mail aria-hidden="true" /> Email draft
-                </a>
+                  <Mail aria-hidden="true" /> Email draft unavailable
+                </button>
               </div>
+              <p id="request-email-note" className="fp-field-hint">
+                No administrator email address is configured here. Copy the details and send them
+                through your normal channel.
+              </p>
             </form>
 
             <div className="fp-row-actions" style={{ marginTop: '1rem' }}>

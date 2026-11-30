@@ -1,6 +1,6 @@
 # Feature pack
 
-100 concrete frontend features shipped in this standalone shop portal. The list is generated from `src/features/feature-pack/manifest.ts`, which also powers the in-app feature guide (/features or Ctrl/Cmd+Shift+F).
+100 implemented frontend behaviours in this standalone shop portal. The list below is generated from `src/features/feature-pack/manifest.ts` and powers the in-app guide at `/features`. Each entry describes UI code in this app; data screens still depend on the existing services.
 
 1. **Route document titles** — Syncs document.title with the active route label on every navigation. _Primary file: `src/features/feature-pack/hooks.ts`_
 2. **Skip to content** — Adds a keyboard-first skip link that focuses the routed main landmark. _Primary file: `src/features/feature-pack/components.tsx`_
@@ -42,12 +42,12 @@
 38. **Draft restore banner** — Offers Restore or Discard for a draft left by an earlier visit. _Primary file: `src/features/feature-pack/components.tsx`_
 39. **Reset form** — Restores a clean single-line form after confirmation. _Primary file: `src/pages/NewOrderPage.tsx`_
 40. **Character counter** — Shows used and remaining characters on bounded text fields. _Primary file: `src/features/feature-pack/components.tsx`_
-41. **Currency formatting** — Formats money with en-LK conventions and a visible currency code. _Primary file: `src/features/feature-pack/utils.ts`_
+41. **Currency formatting** — Formats money with en-LK conventions and falls back safely when a currency code is invalid. _Primary file: `src/features/feature-pack/utils.ts`_
 42. **Number formatting** — Formats counts with locale grouping and non-finite fallbacks. _Primary file: `src/features/feature-pack/utils.ts`_
 43. **Date formatting** — Formats API dates consistently and keeps raw values when unparsable. _Primary file: `src/features/feature-pack/utils.ts`_
 44. **Duplicate-row detection** — Warns about repeated item names before an order is sent. _Primary file: `src/pages/NewOrderPage.tsx`_
 45. **Field help tooltips** — Adds hover and focus help text to fields that need explanation. _Primary file: `src/features/feature-pack/components.tsx`_
-46. **Optimistic create** — Queues a new order in the shell, navigates immediately and reconciles the result. _Primary file: `src/features/feature-pack/FeatureProvider.tsx`_
+46. **Durable order queue** — Saves an unsent order locally, waits for POST confirmation and retries it after reload or sign-in. _Primary file: `src/features/feature-pack/FeatureProvider.tsx`_
 47. **Confirm destructive dialog** — Requires confirmation before removing lines or ending a session. _Primary file: `src/features/feature-pack/FeatureProvider.tsx`_
 48. **Success toasts** — Shows short polite or alert toasts for completed actions and failures. _Primary file: `src/features/feature-pack/FeatureProvider.tsx`_
 49. **Normalised errors** — Converts HTTP, timeout and network failures into one calm message format. _Primary file: `src/features/feature-pack/utils.ts`_
@@ -55,15 +55,15 @@
 51. **Collapsible sections** — Lets users collapse optional order notes without losing content. _Primary file: `src/features/feature-pack/components.tsx`_
 52. **Autosave indicator** — Reports Saved, Saving and Draft restored states next to the form heading. _Primary file: `src/features/feature-pack/components.tsx`_
 53. **Multi-laundry choice** — Keeps the 409 choice screen with distinct, scoped laundry candidates. _Primary file: `src/auth/LoginPage.tsx`_
-54. **Suspended association** — Disables suspended choices and switch options after status normalisation. _Primary file: `src/features/feature-pack/utils.ts`_
-55. **Role-specific labels** — Shows shop admin or shop staff labels and rejects generic roles. _Primary file: `src/features/feature-pack/utils.ts`_
+54. **Association status honesty** — Honours server-supplied status, leaves omitted status selectable and labels it as pending verification. _Primary file: `src/features/feature-pack/utils.ts`_
+55. **Role-specific labels** — Shows only returned shop roles, marks omitted roles as not supplied and rejects generic roles. _Primary file: `src/features/feature-pack/utils.ts`_
 56. **Switch without reload** — Exchanges the token, clears the old cache and remounts scoped pages. _Primary file: `src/auth/AuthContext.tsx`_
 57. **Remember last laundry** — Restores the most recently used eligible laundry after sign-in. _Primary file: `src/features/feature-pack/hooks.ts`_
 58. **Clear session on 401** — Broadcasts a 401 event so caches and UI are cleared with the token. _Primary file: `src/api/client.ts`_
 59. **Session expiry warning** — Warns shortly before token expiry with sign-out and refresh actions. _Primary file: `src/features/feature-pack/FeatureProvider.tsx`_
 60. **Show or hide password** — Toggles password visibility with a labelled icon button. _Primary file: `src/features/feature-pack/components.tsx`_
 61. **Password strength meter** — Scores the entered sign-in password and lists concrete improvements. _Primary file: `src/features/feature-pack/components.tsx`_
-62. **Registration validation** — Validates access-request fields and builds a copyable request summary. _Primary file: `src/auth/RegisterPage.tsx`_
+62. **Registration validation** — Validates access-request fields and builds a copyable summary; no account is created without an administrator. _Primary file: `src/auth/RegisterPage.tsx`_
 63. **Fixed clientType** — Pins clientType to SHOP in config and in the login request body. _Primary file: `src/config/app.ts`_
 64. **Safe exit action** — Offers a clear exit from non-portal pages without a support-mode concept. _Primary file: `src/auth/RegisterPage.tsx`_
 65. **Scope badge** — Displays the active laundry account and SHOP scope in the top bar. _Primary file: `src/features/feature-pack/components.tsx`_
@@ -90,7 +90,7 @@
 86. **Backoff retries** — Retries retryable request failures with capped exponential delays. _Primary file: `src/features/feature-pack/hooks.ts`_
 87. **Timeout messaging** — Explains aborted requests separately from other network failures. _Primary file: `src/features/feature-pack/utils.ts`_
 88. **Offline indicator** — Shows a persistent, non-alarming offline status in the shell. _Primary file: `src/features/feature-pack/FeatureProvider.tsx`_
-89. **Queued action indicator** — Counts optimistic writes waiting for the server in the shell. _Primary file: `src/features/feature-pack/FeatureProvider.tsx`_
+89. **Queued action indicator** — Counts orders still waiting for POST confirmation in the shell. _Primary file: `src/features/feature-pack/FeatureProvider.tsx`_
 90. **Session-scoped cache** — Includes the session token in every cache key to isolate tenants. _Primary file: `src/features/feature-pack/utils.ts`_
 91. **Cache clear on sign-out** — Drops all scoped cached responses when the session ends. _Primary file: `src/features/feature-pack/FeatureProvider.tsx`_
 92. **Last-updated stamp** — Displays when page data was last fetched using a relative timestamp. _Primary file: `src/features/feature-pack/components.tsx`_
@@ -101,26 +101,17 @@
 97. **Rapid-submit dedupe** — Drops repeat submits while an identical request is still in flight. _Primary file: `src/features/feature-pack/hooks.ts`_
 98. **Notification badge** — Shows a count badge derived from current page and queue notifications. _Primary file: `src/features/feature-pack/components.tsx`_
 99. **Notification dialog** — Lists notification details in an accessible dialog with clear actions. _Primary file: `src/features/feature-pack/FeatureProvider.tsx`_
-100. **Feature manifest panel** — Lists all shipped features with search, area filter and source paths. _Primary file: `src/features/feature-pack/FeaturePanel.tsx`_
+100. **Feature manifest panel** — Lists every frontend behaviour from the manifest at /features with search, area filter and source paths. _Primary file: `src/features/feature-pack/FeaturePanel.tsx`_
 
 ## Notes
 
-- Uses the existing theme, fonts, photography, tokens and Lucide icons; no dependencies were added.
-- Shop-scoped auth only: /client/auth/login, clientType SHOP, SHOP_ADMIN / SHOP_STAFF display roles.
-- Session data stays under ll_shop_session; no client token is passed to laundry routes or /today.
-- Shop Orders received counts continue to derive from items[].received_qty.
-
-## Current platform state — unified theme sync (2026-11-23)
-
-- The 100-item catalogue above is unchanged; the in-app guide still lists the same 100 paths.
-- `src/ll-theme.tsx` and `src/ll-design-tokens.css` are now synced from the authoritative
-  `system-manegment/quotations-ui` checkout, giving the shop portal the same 20
-  contrast-checked light/dark themes, no-blue five-colour palette, semantic aliases,
-  sidebar contrast fix and print styles as the manager UI.
-- `index.html` applies the stored theme (`lovelaundry-theme`, with legacy `theme-preset`
-  migration) to `<html data-theme>` before first paint; a compact `ThemeSwitcher` in the
-  top bar changes it at runtime.
-- Feature-pack high-contrast / large-text / reduced-motion toggles remain effective under
-  every theme through an `html:root[data-contrast='high']` compatibility block.
-- Verified locally: `npm run build` (`tsc --noEmit` + Vite) and `npm test` (**9/9 passed**).
-  Node 20.16 is below Vite 8's recommended 20.19+, so the build prints an engine warning only.
+- This catalogue describes frontend behaviour implemented in this portal. It is not a claim that a backend capability was invented; data screens still consume the existing services.
+- The in-app guide is a real route at `/features`, reachable from the sidebar and the Ctrl/Cmd+K command palette.
+- Shop-scoped auth only: `/client/auth/login`, `clientType: SHOP`, `SHOP_ADMIN` / `SHOP_STAFF` display roles.
+- 409 laundry choices show only fields the server returned. Omitted status is labelled “Status pending verification” and omitted role “Role not supplied”; the server decides on selection.
+- Order success is shown only after `POST /client-portal/shop/orders` resolves. Unsent orders stay in local storage with a stable idempotency key and are retried after reload or sign-in.
+- Where paging is server-owned, search, date and sorting are labelled as page-local. Bills keeps its server status filter and adds an explicitly page-local outstanding-balance filter.
+- Session data stays under `ll_shop_session`; no client token is passed to unrelated routes or apps.
+- Shop Orders received counts continue to derive from `items[].received_qty`.
+- Uses the existing theme, tokens and Lucide icons; no dependencies were added for the feature pack.
+- Verified after this pass: `npm test` (12/12 passed), `npx tsc --noEmit` (no errors) and `npm run build` (succeeded; Node 20.16 prints a Vite engine warning only).

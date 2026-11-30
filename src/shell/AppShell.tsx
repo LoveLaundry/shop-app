@@ -1,20 +1,21 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { NavLink, Outlet, useLocation } from 'react-router-dom'
 import type { LucideIcon } from 'lucide-react'
 import {
+  Accessibility,
+  Bell,
   Building2,
-  FileText,
   Info,
+  Keyboard,
   LayoutDashboard,
+  ListChecks,
   LogOut,
   Menu,
   Package,
   PanelLeftClose,
   PanelLeftOpen,
   ReceiptText,
-  Shirt,
-  Ticket,
-  Truck,
+  Search,
   UserRound,
   WashingMachine,
 } from 'lucide-react'
@@ -25,22 +26,30 @@ import {
   BackToTop,
   Drawer,
   IconButton,
+  NotificationBell,
   ScopeBadge,
   useFeature,
 } from '../features/feature-pack'
-import { friendlyRole, isActiveAssociation, relativeTime } from '../features/feature-pack/utils'
+import { associationRoleLabel, associationStatusLabel, friendlyRole, isActiveAssociation, relativeTime } from '../features/feature-pack/utils'
 import { useLastLaundry, useScrolled, useSidebarCollapsed } from '../features/feature-pack/hooks'
 import clsx from 'clsx'
 
-const NAV_ICONS: Record<string, LucideIcon> = {
+/** Only routes that exist in this app. Unbuilt screens get no fake links. */
+const NAV_ICONS: Partial<Record<string, LucideIcon>> = {
   '/': LayoutDashboard,
-  '/orders': Package,
-  '/gate-passes': Ticket,
-  '/linens': Shirt,
-  '/deliveries': Truck,
-  '/invoices': FileText,
   '/bills': ReceiptText,
+  '/orders': Package,
+  '/features': ListChecks,
+  '/about': Info,
 }
+
+const FEATURE_LINK = {
+  path: '/features',
+  label: 'Feature guide',
+  blurb: 'Browse the shipped frontend features and their source paths.',
+}
+
+type NavVariant = 'sidebar' | 'mobile' | 'drawer'
 
 export function AppShell() {
   const { user, laundries, currentLaundry, switchLaundry, lastSignIn } = useAuth()
@@ -50,7 +59,14 @@ export function AppShell() {
   const [drawerOpen, setDrawerOpen] = useState(false)
   const switchedRef = useRef(false)
   const scrolled = useScrolled()
-  const { safeSignOut } = useFeature()
+  const {
+    safeSignOut,
+    notifications,
+    openCommand,
+    openNotifications,
+    openDisplay,
+    openShortcuts,
+  } = useFeature()
 
   // 5 — A route change always dismisses the mobile drawer.
   useEffect(() => {
@@ -59,7 +75,8 @@ export function AppShell() {
 
   const activeLaundries = useMemo(() => laundries.filter(isActiveAssociation), [laundries])
   const canSwitch = activeLaundries.length > 1
-  const scope = user?.clientName ?? activeLaundries.find((item) => item.laundry_id === currentLaundry)?.laundry_name ?? user?.laundry
+  const activeAssociation = activeLaundries.find((item) => item.laundry_id === currentLaundry)
+  const scope = user?.clientName ?? activeAssociation?.laundry_name ?? user?.laundry
 
   // 57 — Restore the last eligible laundry once associations are known.
   useEffect(() => {
@@ -78,27 +95,65 @@ export function AppShell() {
     return path === '/' ? location.pathname === '/' : location.pathname === path || location.pathname.startsWith(`${path}/`)
   }
 
-  const navItems = (
-    <>
-      {appConfig.nav.map((item) => {
-        const Icon = NAV_ICONS[item.path] ?? LayoutDashboard
-        return (
-          <NavLink
-            key={item.path}
-            to={item.path}
-            end={item.path === '/'}
-            aria-current={isCurrent(item.path) ? 'page' : undefined}
-            title={item.blurb}
-            className={({ isActive }) => clsx('sidebar-link', isActive && 'is-active')}
-            onClick={() => setDrawerOpen(false)}
-          >
-            <Icon aria-hidden="true" />
-            <span className="sidebar-link-label">{item.label}</span>
-          </NavLink>
-        )
-      })}
-    </>
-  )
+  // One renderer drives the sidebar, the mobile strip and the drawer.
+  function navLinks(variant: NavVariant): ReactNode {
+    return [...appConfig.nav, FEATURE_LINK].map((item) => {
+      const Icon = NAV_ICONS[item.path] ?? LayoutDashboard
+      return (
+        <NavLink
+          key={item.path}
+          to={item.path}
+          end={item.path === '/'}
+          aria-current={isCurrent(item.path) ? 'page' : undefined}
+          title={item.blurb}
+          className={({ isActive }) => clsx(
+            variant === 'mobile' ? 'mobile-nav-link' : 'sidebar-link',
+            isActive && 'is-active',
+          )}
+          onClick={() => setDrawerOpen(false)}
+        >
+          <Icon aria-hidden="true" />
+          <span className={variant === 'mobile' ? undefined : 'sidebar-link-label'}>{item.label}</span>
+        </NavLink>
+      )
+    })
+  }
+
+  function tenantSelect(): ReactNode {
+    if (!canSwitch) return null
+    return (
+      <label className="select-wrap">
+        <Building2 aria-hidden="true" />
+        <span className="sr-only">Laundry</span>
+        <select
+          value={currentLaundry ?? ''}
+          onChange={(event) => {
+            setLastLaundry(event.target.value)
+            void switchLaundry(event.target.value)
+          }}
+          className="field-input select-input scope-select"
+        >
+          {laundries
+            .slice()
+            .sort((a, b) => a.laundry_name.localeCompare(b.laundry_name))
+            .map((item) => (
+              <option key={item.laundry_id} value={item.laundry_id} disabled={!isActiveAssociation(item)}>
+                {item.laundry_name || item.laundry_id}
+                {item.status ? (isActiveAssociation(item) ? '' : ` (${associationStatusLabel(item).toLowerCase()})`) : ' (status pending verification)'}
+              </option>
+            ))}
+        </select>
+      </label>
+    )
+  }
+
+  const currentLabel = location.pathname.startsWith('/orders/new')
+    ? 'New order'
+    : location.pathname === '/features'
+      ? FEATURE_LINK.label
+      : location.pathname === '/about'
+        ? 'About this portal'
+        : [...appConfig.nav, FEATURE_LINK].find((item) => isCurrent(item.path))?.label ?? appConfig.title
 
   return (
     <div className={clsx('app-shell', collapsed && 'is-collapsed')}>
@@ -118,7 +173,7 @@ export function AppShell() {
 
         <p className="sidebar-section">Workspace</p>
         <nav className="sidebar-nav" aria-label="Main navigation">
-          {navItems}
+          {navLinks('sidebar')}
         </nav>
 
         <div className="sidebar-bottom">
@@ -141,69 +196,45 @@ export function AppShell() {
         <header className={clsx('app-topbar', scrolled && 'fp-scrolled')}>
           <div className="topbar-main">
             <div className="topbar-title">
-              <h1 title={appConfig.title}>{appConfig.title}</h1>
+              <nav className="topbar-breadcrumb" aria-label="Breadcrumb">
+                <span>Workspace</span>
+                <span aria-hidden="true">/</span>
+                <span aria-current="page">{currentLabel}</span>
+              </nav>
               <p className="topbar-subtitle" title={scope ?? appConfig.tagline}>{scope ?? appConfig.tagline}</p>
             </div>
 
             <div className="topbar-actions">
-              <ScopeBadge scope={scope} role={user?.role} clientType={appConfig.clientType} />
-              <ThemeSwitcher compact className="fp-topbar-theme" />
+              <div className="topbar-group fp-topbar-utility" role="group" aria-label="Tools">
+                <IconButton label="Open command palette (Ctrl or Cmd plus K)" icon={Search} onClick={openCommand} />
+                <NotificationBell count={notifications.length} onClick={openNotifications} />
+                <IconButton label="Keyboard shortcuts (?)" icon={Keyboard} onClick={openShortcuts} />
+                <IconButton label="Display preferences" icon={Accessibility} onClick={openDisplay} />
+                <ThemeSwitcher compact className="fp-topbar-theme" />
+              </div>
 
-              {canSwitch ? (
-                <label className="select-wrap">
-                  <Building2 aria-hidden="true" />
-                  <span className="sr-only">Laundry</span>
-                  <select
-                    value={currentLaundry ?? ''}
-                    onChange={(event) => {
-                      setLastLaundry(event.target.value)
-                      void switchLaundry(event.target.value)
-                    }}
-                    className="field-input select-input scope-select"
-                  >
-                    {laundries
-                      .slice()
-                      .sort((a, b) => a.laundry_name.localeCompare(b.laundry_name))
-                      .map((item) => (
-                        <option key={item.laundry_id} value={item.laundry_id} disabled={!isActiveAssociation(item)}>
-                          {item.laundry_name || item.laundry_id}
-                          {isActiveAssociation(item) ? '' : ` (${item.status.toLowerCase()})`}
-                        </option>
-                      ))}
-                  </select>
-                </label>
-              ) : null}
+              <div className="topbar-group topbar-tenant" role="group" aria-label="Account scope">
+                <ScopeBadge scope={scope} role={user?.role} clientType={appConfig.clientType} />
+                {tenantSelect()}
+              </div>
 
-              <IconButton label="Open navigation menu" icon={Menu} onClick={() => setDrawerOpen(true)} className="fp-menu-trigger" />
-
-              <div className="app-user">
-                <span className="app-avatar" aria-hidden="true">
-                  <UserRound />
-                </span>
-                <div className="user-meta">
-                  <p className="user-name">{user?.name}</p>
-                  <p className="user-role">{friendlyRole(user?.role)}</p>
+              <div className="topbar-group topbar-account" role="group" aria-label="Signed-in account">
+                <IconButton label="Open navigation menu" icon={Menu} onClick={() => setDrawerOpen(true)} className="fp-menu-trigger" />
+                <div className="app-user">
+                  <span className="app-avatar" aria-hidden="true">
+                    <UserRound />
+                  </span>
+                  <div className="user-meta">
+                    <p className="user-name">{user?.name}</p>
+                    <p className="user-role">{friendlyRole(user?.role)}</p>
+                  </div>
                 </div>
               </div>
             </div>
           </div>
 
           <nav className="mobile-nav" aria-label="Quick navigation">
-            {appConfig.nav.map((item) => {
-              const Icon = NAV_ICONS[item.path] ?? LayoutDashboard
-              return (
-                <NavLink
-                  key={item.path}
-                  to={item.path}
-                  end={item.path === '/'}
-                  aria-current={isCurrent(item.path) ? 'page' : undefined}
-                  className={({ isActive }) => clsx('mobile-nav-link', isActive && 'is-active')}
-                >
-                  <Icon aria-hidden="true" />
-                  {item.label}
-                </NavLink>
-              )
-            })}
+            {navLinks('mobile')}
           </nav>
         </header>
 
@@ -230,16 +261,39 @@ export function AppShell() {
       <BackToTop />
 
       {/* 4 — The drawer uses the same focus trap as every other overlay. */}
-      <Drawer open={drawerOpen} title="Navigation" onClose={() => setDrawerOpen(false)}>
-        <p className="panel-note">Signed in as {user?.name ?? 'user'} · {friendlyRole(user?.role)}</p>
+      <Drawer open={drawerOpen} title="Navigation and tools" onClose={() => setDrawerOpen(false)}>
+        <p className="panel-note">
+          Signed in as {user?.name ?? 'user'} · {friendlyRole(user?.role)}
+        </p>
+        {activeAssociation ? (
+          <p className="panel-note">
+            {activeAssociation.laundry_name || activeAssociation.laundry_id} · {associationStatusLabel(activeAssociation)} · {associationRoleLabel(activeAssociation)}
+          </p>
+        ) : null}
         <nav className="fp-drawer-nav" aria-label="Drawer navigation">
-          {navItems}
+          {navLinks('drawer')}
           <NavLink to="/about" className={({ isActive }) => clsx('sidebar-link', isActive && 'is-active')} onClick={() => setDrawerOpen(false)}>
             <Info aria-hidden="true" />
             About this portal
           </NavLink>
         </nav>
+        <div className="fp-drawer-section">Account scope</div>
+        {tenantSelect() ?? <p className="panel-note">{scope ?? 'This account is scoped to one laundry.'}</p>}
+        <div className="fp-drawer-section">Tools</div>
         <div className="fp-drawer-actions">
+          <button type="button" className="btn btn-secondary" onClick={() => { setDrawerOpen(false); openCommand() }}>
+            <Search aria-hidden="true" /> Command palette
+          </button>
+          <button type="button" className="btn btn-secondary" onClick={() => { setDrawerOpen(false); openNotifications() }}>
+            <Bell aria-hidden="true" /> Notifications
+          </button>
+          <button type="button" className="btn btn-secondary" onClick={() => { setDrawerOpen(false); openDisplay() }}>
+            <Accessibility aria-hidden="true" /> Display
+          </button>
+          <button type="button" className="btn btn-secondary" onClick={() => { setDrawerOpen(false); openShortcuts() }}>
+            <Keyboard aria-hidden="true" /> Shortcuts
+          </button>
+          <ThemeSwitcher />
           <button
             type="button"
             className="btn btn-secondary"

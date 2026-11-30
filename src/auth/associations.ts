@@ -1,35 +1,28 @@
 import { authApi } from '../api/client'
 import type { Session, SessionUser } from '../session'
-import { isGenericRole, normalizeAssociation, normalizeRole } from '../features/feature-pack/utils'
+import { isShopRole, normalizeAssociations, normalizeRole, type AssociationView } from '../features/feature-pack/utils'
 
 /**
  * One laundry this login is registered with.
  *
  * `status` is per association, not per person: the same login can be active at
- * one laundry and suspended at another, so the UI must show the state of the
- * row rather than assuming they all match.
+ * one laundry and suspended at another. The API may omit status or role, so
+ * both stay null until the server supplies them.
  */
-export interface Association {
-  laundry_id: string
-  laundry_name: string
-  client_name: string
-  client_type: string
-  role_id: string
-  status: string
-}
+export type Association = AssociationView
 
 interface LaundriesResponse {
   current: string
   client_type: string
   count: number
-  items: Association[]
+  items: unknown[]
 }
 
 export async function loadAssociations(): Promise<Association[]> {
   const { data } = await authApi.get<LaundriesResponse>('/client/auth/laundries')
   // 409 candidates and the laundries endpoint both go through the same
-  // normaliser: ACTIVE status and a least-privileged SHOP role for display.
-  return (data?.items ?? []).map(normalizeAssociation)
+  // normaliser; neither guesses a status or role the API did not send.
+  return normalizeAssociations(data?.items)
 }
 
 /**
@@ -42,7 +35,7 @@ export async function switchLaundry(laundryId: string): Promise<Session> {
   const { data } = await authApi.post('/client/auth/switch', { laundry_id: laundryId })
   const client = (data?.client ?? {}) as Record<string, unknown>
   const rawRole = String(client.role_id ?? '')
-  if (isGenericRole(rawRole)) {
+  if (!isShopRole(rawRole)) {
     throw new Error('That laundry did not return a shop-scoped role for this account.')
   }
   const user: SessionUser = {

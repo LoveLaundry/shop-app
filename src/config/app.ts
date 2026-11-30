@@ -11,9 +11,8 @@ export const appConfig = {
   tagline: 'Your bills, balances and statements with each laundry',
   authKind: 'client' as 'staff' | 'client',
   /**
-   * Which side of the business this app signs in. A shop login and a hotel
-   * login can share a username, so the side is sent explicitly at sign-in
-   * rather than inferred from which app made the call.
+   * The account side this portal signs in. It is sent explicitly at sign-in
+   * so the server never has to infer the portal from a shared username.
    */
   clientType: 'SHOP' as 'SHOP' | 'HOTEL',
   loginPath: '/client/auth/login',

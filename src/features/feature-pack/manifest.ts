@@ -1,8 +1,9 @@
 /**
  * The single source of truth for the feature pack.
  *
- * The dialog, the /features route and FEATURE_PACK.md are all generated from
- * this list, so a feature cannot be documented without shipping a code path.
+ * The /features route, its navigation links and FEATURE_PACK.md all use this
+ * list. Every entry describes frontend code in this app; data screens still
+ * depend on the existing services and never invent backend capabilities.
  */
 export interface FeatureEntry {
   id: number
@@ -53,12 +54,12 @@ export const FEATURE_MANIFEST: FeatureEntry[] = [
   { id: 38, title: 'Draft restore banner', detail: 'Offers Restore or Discard for a draft left by an earlier visit.', file: 'src/features/feature-pack/components.tsx', area: 'Forms' },
   { id: 39, title: 'Reset form', detail: 'Restores a clean single-line form after confirmation.', file: 'src/pages/NewOrderPage.tsx', area: 'Forms' },
   { id: 40, title: 'Character counter', detail: 'Shows used and remaining characters on bounded text fields.', file: 'src/features/feature-pack/components.tsx', area: 'Forms' },
-  { id: 41, title: 'Currency formatting', detail: 'Formats money with en-LK conventions and a visible currency code.', file: 'src/features/feature-pack/utils.ts', area: 'Data & feedback' },
+  { id: 41, title: 'Currency formatting', detail: 'Formats money with en-LK conventions and falls back safely when a currency code is invalid.', file: 'src/features/feature-pack/utils.ts', area: 'Data & feedback' },
   { id: 42, title: 'Number formatting', detail: 'Formats counts with locale grouping and non-finite fallbacks.', file: 'src/features/feature-pack/utils.ts', area: 'Data & feedback' },
   { id: 43, title: 'Date formatting', detail: 'Formats API dates consistently and keeps raw values when unparsable.', file: 'src/features/feature-pack/utils.ts', area: 'Data & feedback' },
   { id: 44, title: 'Duplicate-row detection', detail: 'Warns about repeated item names before an order is sent.', file: 'src/pages/NewOrderPage.tsx', area: 'Forms' },
   { id: 45, title: 'Field help tooltips', detail: 'Adds hover and focus help text to fields that need explanation.', file: 'src/features/feature-pack/components.tsx', area: 'Forms' },
-  { id: 46, title: 'Optimistic create', detail: 'Queues a new order in the shell, navigates immediately and reconciles the result.', file: 'src/features/feature-pack/FeatureProvider.tsx', area: 'Data & feedback' },
+  { id: 46, title: 'Durable order queue', detail: 'Saves an unsent order locally, waits for POST confirmation and retries it after reload or sign-in.', file: 'src/features/feature-pack/FeatureProvider.tsx', area: 'Data & feedback' },
   { id: 47, title: 'Confirm destructive dialog', detail: 'Requires confirmation before removing lines or ending a session.', file: 'src/features/feature-pack/FeatureProvider.tsx', area: 'Accessibility' },
   { id: 48, title: 'Success toasts', detail: 'Shows short polite or alert toasts for completed actions and failures.', file: 'src/features/feature-pack/FeatureProvider.tsx', area: 'Data & feedback' },
   { id: 49, title: 'Normalised errors', detail: 'Converts HTTP, timeout and network failures into one calm message format.', file: 'src/features/feature-pack/utils.ts', area: 'Data & feedback' },
@@ -66,15 +67,15 @@ export const FEATURE_MANIFEST: FeatureEntry[] = [
   { id: 51, title: 'Collapsible sections', detail: 'Lets users collapse optional order notes without losing content.', file: 'src/features/feature-pack/components.tsx', area: 'Forms' },
   { id: 52, title: 'Autosave indicator', detail: 'Reports Saved, Saving and Draft restored states next to the form heading.', file: 'src/features/feature-pack/components.tsx', area: 'Forms' },
   { id: 53, title: 'Multi-laundry choice', detail: 'Keeps the 409 choice screen with distinct, scoped laundry candidates.', file: 'src/auth/LoginPage.tsx', area: 'Auth & session' },
-  { id: 54, title: 'Suspended association', detail: 'Disables suspended choices and switch options after status normalisation.', file: 'src/features/feature-pack/utils.ts', area: 'Auth & session' },
-  { id: 55, title: 'Role-specific labels', detail: 'Shows shop admin or shop staff labels and rejects generic roles.', file: 'src/features/feature-pack/utils.ts', area: 'Auth & session' },
+  { id: 54, title: 'Association status honesty', detail: 'Honours server-supplied status, leaves omitted status selectable and labels it as pending verification.', file: 'src/features/feature-pack/utils.ts', area: 'Auth & session' },
+  { id: 55, title: 'Role-specific labels', detail: 'Shows only returned shop roles, marks omitted roles as not supplied and rejects generic roles.', file: 'src/features/feature-pack/utils.ts', area: 'Auth & session' },
   { id: 56, title: 'Switch without reload', detail: 'Exchanges the token, clears the old cache and remounts scoped pages.', file: 'src/auth/AuthContext.tsx', area: 'Auth & session' },
   { id: 57, title: 'Remember last laundry', detail: 'Restores the most recently used eligible laundry after sign-in.', file: 'src/features/feature-pack/hooks.ts', area: 'Auth & session' },
   { id: 58, title: 'Clear session on 401', detail: 'Broadcasts a 401 event so caches and UI are cleared with the token.', file: 'src/api/client.ts', area: 'Auth & session' },
   { id: 59, title: 'Session expiry warning', detail: 'Warns shortly before token expiry with sign-out and refresh actions.', file: 'src/features/feature-pack/FeatureProvider.tsx', area: 'Auth & session' },
   { id: 60, title: 'Show or hide password', detail: 'Toggles password visibility with a labelled icon button.', file: 'src/features/feature-pack/components.tsx', area: 'Auth & session' },
   { id: 61, title: 'Password strength meter', detail: 'Scores the entered sign-in password and lists concrete improvements.', file: 'src/features/feature-pack/components.tsx', area: 'Auth & session' },
-  { id: 62, title: 'Registration validation', detail: 'Validates access-request fields and builds a copyable request summary.', file: 'src/auth/RegisterPage.tsx', area: 'Auth & session' },
+  { id: 62, title: 'Registration validation', detail: 'Validates access-request fields and builds a copyable summary; no account is created without an administrator.', file: 'src/auth/RegisterPage.tsx', area: 'Auth & session' },
   { id: 63, title: 'Fixed clientType', detail: 'Pins clientType to SHOP in config and in the login request body.', file: 'src/config/app.ts', area: 'Auth & session' },
   { id: 64, title: 'Safe exit action', detail: 'Offers a clear exit from non-portal pages without a support-mode concept.', file: 'src/auth/RegisterPage.tsx', area: 'Auth & session' },
   { id: 65, title: 'Scope badge', detail: 'Displays the active laundry account and SHOP scope in the top bar.', file: 'src/features/feature-pack/components.tsx', area: 'Shell' },
@@ -101,7 +102,7 @@ export const FEATURE_MANIFEST: FeatureEntry[] = [
   { id: 86, title: 'Backoff retries', detail: 'Retries retryable request failures with capped exponential delays.', file: 'src/features/feature-pack/hooks.ts', area: 'Data & feedback' },
   { id: 87, title: 'Timeout messaging', detail: 'Explains aborted requests separately from other network failures.', file: 'src/features/feature-pack/utils.ts', area: 'Data & feedback' },
   { id: 88, title: 'Offline indicator', detail: 'Shows a persistent, non-alarming offline status in the shell.', file: 'src/features/feature-pack/FeatureProvider.tsx', area: 'Data & feedback' },
-  { id: 89, title: 'Queued action indicator', detail: 'Counts optimistic writes waiting for the server in the shell.', file: 'src/features/feature-pack/FeatureProvider.tsx', area: 'Data & feedback' },
+  { id: 89, title: 'Queued action indicator', detail: 'Counts orders still waiting for POST confirmation in the shell.', file: 'src/features/feature-pack/FeatureProvider.tsx', area: 'Data & feedback' },
   { id: 90, title: 'Session-scoped cache', detail: 'Includes the session token in every cache key to isolate tenants.', file: 'src/features/feature-pack/utils.ts', area: 'Data & feedback' },
   { id: 91, title: 'Cache clear on sign-out', detail: 'Drops all scoped cached responses when the session ends.', file: 'src/features/feature-pack/FeatureProvider.tsx', area: 'Auth & session' },
   { id: 92, title: 'Last-updated stamp', detail: 'Displays when page data was last fetched using a relative timestamp.', file: 'src/features/feature-pack/components.tsx', area: 'Data & feedback' },
@@ -112,7 +113,7 @@ export const FEATURE_MANIFEST: FeatureEntry[] = [
   { id: 97, title: 'Rapid-submit dedupe', detail: 'Drops repeat submits while an identical request is still in flight.', file: 'src/features/feature-pack/hooks.ts', area: 'Forms' },
   { id: 98, title: 'Notification badge', detail: 'Shows a count badge derived from current page and queue notifications.', file: 'src/features/feature-pack/components.tsx', area: 'Data & feedback' },
   { id: 99, title: 'Notification dialog', detail: 'Lists notification details in an accessible dialog with clear actions.', file: 'src/features/feature-pack/FeatureProvider.tsx', area: 'Data & feedback' },
-  { id: 100, title: 'Feature manifest panel', detail: 'Lists all shipped features with search, area filter and source paths.', file: 'src/features/feature-pack/FeaturePanel.tsx', area: 'Shell' },
+  { id: 100, title: 'Feature manifest panel', detail: 'Lists every frontend behaviour from the manifest at /features with search, area filter and source paths.', file: 'src/features/feature-pack/FeaturePanel.tsx', area: 'Shell' },
 ]
 
 export const FEATURE_AREAS: FeatureEntry['area'][] = [
