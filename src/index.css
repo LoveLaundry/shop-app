@@ -405,15 +405,10 @@ a {
 
 .mobile-nav {
   display: flex;
+  flex-wrap: wrap;
   gap: 0.25rem;
-  overflow-x: auto;
   border-top: 1px solid var(--border);
   padding: 0.35rem 1rem;
-  scrollbar-width: none;
-}
-
-.mobile-nav::-webkit-scrollbar {
-  display: none;
 }
 
 .mobile-nav-link {
@@ -2493,10 +2488,8 @@ button.hover\:border-slate-900:hover { border-color: var(--brand) !important; }
 
   .mobile-nav {
     display: flex;
+    flex-wrap: wrap;
     width: 100%;
-    overflow-x: auto;
-    overscroll-behavior-inline: contain;
-    -webkit-overflow-scrolling: touch;
   }
 
   .page-header,

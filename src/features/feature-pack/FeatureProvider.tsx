@@ -49,10 +49,12 @@ import {
   useSessionCountdown,
 } from './hooks'
 import {
+  dedupeById,
   extractOrderResult,
   makeIdempotencyKey,
   normalizeError,
   pluralize,
+  shopAccountScope,
 } from './utils'
 
 export type { FeatureNotification } from './components'
@@ -138,13 +140,17 @@ function readPending(raw: string | null): PendingOrder[] {
   try {
     const parsed = JSON.parse(raw) as unknown
     if (!Array.isArray(parsed)) return []
-    return parsed.filter((item): item is PendingOrder => {
+    const valid = parsed.filter((item): item is PendingOrder => {
       if (!item || typeof item !== 'object') return false
       const row = item as Partial<PendingOrder>
       return typeof row.id === 'string' && typeof row.label === 'string'
         && typeof row.scope === 'string' && typeof row.payload === 'object'
-        && row.payload !== null && (row.status === 'sending' || row.status === 'failed')
+        && row.payload !== null && typeof row.createdAt === 'number'
+        && (row.status === 'sending' || row.status === 'failed')
     })
+    // Older builds could append the same logical order twice. Keep one entry
+    // per id so retries stay unambiguous and React keys remain unique.
+    return dedupeById(valid)
   } catch {
     return []
   }
@@ -184,9 +190,8 @@ export function FeatureProvider({ children }: { children: ReactNode }) {
   const [notificationsOpen, setNotificationsOpen] = useState(false)
   const [displayOpen, setDisplayOpen] = useState(false)
   const timers = useRef<number[]>([])
-  const autoRetried = useRef<Set<string>>(new Set())
 
-  const scope = session?.user?.laundry ?? session?.user?.clientName ?? 'account'
+  const scope = shopAccountScope(session?.user)
   const reducedMotion = motionOverride ?? systemReducedMotion
   const display: DisplayPreferences = { highContrast, largeText, reducedMotion }
   const visiblePending = useMemo(
@@ -283,15 +288,17 @@ export function FeatureProvider({ children }: { children: ReactNode }) {
       setPendingOrders((current) => current.map((item) => (
         item.id === order.id ? { ...item, status: 'failed', error: message } : item
       )))
-      toast(message, 'error', 'Retry', () => void sendPending(order))
+      toast(`${message} Check Orders before retrying; this backend may not deduplicate retries.`, 'error', 'Review orders', () => navigate('/orders'))
       return { ...NOT_SENT, error: message }
     }
-  }, [announce, toast])
+  }, [announce, navigate, toast])
 
   const queueOrder = useCallback((payload: Record<string, unknown>, label: string, idempotencyKey?: string) => {
     const id = idempotencyKey ?? makeIdempotencyKey()
     const order: PendingOrder = { id, label, createdAt: Date.now(), status: 'sending', payload, scope }
-    setPendingOrders((current) => [...current, order])
+    // A retry reuses the same key, so replace the previous attempt instead of
+    // appending a second row with the same React key and notification.
+    setPendingOrders((current) => [...current.filter((item) => item.id !== id), order])
     announce(`${label} saved locally while the server confirms it.`)
     return sendPending(order)
   }, [announce, scope, sendPending])
@@ -301,25 +308,10 @@ export function FeatureProvider({ children }: { children: ReactNode }) {
     return order ? sendPending(order) : Promise.resolve(NOT_SENT)
   }, [pendingOrders, scope, sendPending])
 
-  // A new token means a new sign-in: give saved orders another retry chance.
-  useEffect(() => {
-    autoRetried.current.clear()
-  }, [session?.token])
-
-  // Once per page load / sign-in, retry unsent orders that survived a reload.
-  useEffect(() => {
-    if (!session || !online) return
-    for (const order of pendingOrders) {
-      if (order.scope !== scope || order.status !== 'failed' || autoRetried.current.has(order.id)) continue
-      autoRetried.current.add(order.id)
-      void sendPending(order)
-    }
-  }, [session, online, pendingOrders, scope, sendPending])
-
   const safeSignOut = useCallback(() => {
     void confirm({
       title: 'Sign out of this account?',
-      message: 'Cached account data and the active session will be cleared. Orders awaiting server confirmation stay on this device and are retried after you sign in again.',
+      message: 'Cached account data and the active session will be cleared. Orders awaiting server confirmation stay on this device for manual review and retry after you sign in again.',
       confirmLabel: 'Sign out',
     }).then((agreed) => {
       if (!agreed) return
@@ -332,7 +324,8 @@ export function FeatureProvider({ children }: { children: ReactNode }) {
   }, [confirm, navigate, signOut, toast])
 
   /* 58 — A 401 in the HTTP layer clears the token; this clears the UI too.
-     The durable queue is deliberately kept: idempotency keys make a retry safe. */
+     The durable queue is kept for manual review, but the backend does not yet
+     consume idempotency keys, so retries are never automatic. */
   useEffect(() => {
     const handler = () => {
       clearFeatureCache()

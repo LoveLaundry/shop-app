@@ -399,7 +399,7 @@ export function useCachedQuery<T>(
           })
           if (isResponseTooLarge(response.data)) {
             const size = Math.round(responseSizeBytes(response.data) / 1024)
-            throw new Error(`The server returned about ${size} KB of data, above the ${Math.round(MAX_RESPONSE_BYTES / 1024)} KB display limit. Nothing was cached or shown; narrow the filters or ask your provider to paginate this response.`)
+            throw new Error(`The server returned about ${size} KB of data, above the ${Math.round(MAX_RESPONSE_BYTES / 1024)} KB display limit. Nothing was cached or shown; reduce the page size or ask your provider to paginate this response.`)
           }
           return response
         } catch (caught) {

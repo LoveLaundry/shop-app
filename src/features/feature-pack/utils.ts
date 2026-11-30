@@ -405,6 +405,33 @@ export function isRetryableStatus(status: number | undefined): boolean {
   return status === undefined || status === 408 || status === 425 || status === 429 || (status >= 500 && status < 600)
 }
 
+/**
+ * Identity used for local drafts and unsent orders. Laundry alone is not enough
+ * because one laundry can host several shop accounts; include the account name
+ * and signed-in user so one account cannot read another's saved work.
+ */
+export function shopAccountScope(user: {
+  laundry?: string | null
+  clientName?: string | null
+  name?: string | null
+} | null | undefined): string {
+  if (!user) return 'signed-out'
+  return [user.laundry, user.clientName, user.name]
+    .map((value) => normalizeText(value))
+    .filter(Boolean)
+    .join('::') || 'anonymous'
+}
+
+/** Keep only the newest row for each id; retries must not duplicate queue keys. */
+export function dedupeById<T extends { id: string; createdAt: number }>(rows: T[]): T[] {
+  const byId = new Map<string, T>()
+  for (const row of rows) {
+    const previous = byId.get(row.id)
+    if (!previous || row.createdAt >= previous.createdAt) byId.set(row.id, row)
+  }
+  return [...byId.values()]
+}
+
 /** Cache keys include the session scope; one tenant can never read another's data. */
 export function cacheKey(scope: string, path: string, params: Record<string, unknown> = {}): string {
   return `${scope || 'anonymous'}::${path}::${JSON.stringify(params)}`

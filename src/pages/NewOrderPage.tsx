@@ -16,6 +16,7 @@ import {
   makeIdempotencyKey,
   normalizeError,
   pluralize,
+  shopAccountScope,
   validateOrderLines,
   type OrderLineView,
 } from '../features/feature-pack/utils'
@@ -31,7 +32,7 @@ export function NewOrderPage() {
   const navigate = useNavigate()
   const { user } = useAuth()
   const { toast, announce, confirm, queueOrder } = useFeature()
-  const scope = user?.laundry ?? user?.clientName ?? 'account'
+  const scope = shopAccountScope(user)
   const draft = useDraft<typeof EMPTY_DRAFT>(`ll_shop_order_draft_${scope}`, EMPTY_DRAFT)
   const lines = draft.value.lines
   const notes = draft.value.notes
@@ -132,12 +133,13 @@ export function NewOrderPage() {
       })
       if (!sent) setError('This order is already being sent. Wait for the confirmation before trying again.')
     } catch (caught) {
-      // The write is saved locally with its idempotency key; no success is
-      // claimed until the POST resolves, and the user can retry here or later.
+      // The attempt is saved locally with a stable key; no success is claimed
+      // until the POST resolves. The backend does not consume the key yet, so
+      // the user must review Orders before choosing to retry.
       setStep(1)
       setError(normalizeError(caught))
       guard.reset()
-      announce('The server did not confirm the order. It is saved for retry.')
+      announce('The server did not confirm the order. Review Orders before retrying; retries may duplicate it.')
     }
   }
 

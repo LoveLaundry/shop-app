@@ -97,7 +97,7 @@
 93. **Refresh page data** — Provides a labelled refresh control and R shortcut on data pages. _Primary file: `src/features/feature-pack/hooks.ts`_
 94. **Error boundary reset** — Catches render failures and offers a reset that stays inside the portal. _Primary file: `src/features/feature-pack/components.tsx`_
 95. **Response size guard** — Rejects unexpectedly large API payloads before they reach a page. _Primary file: `src/features/feature-pack/hooks.ts`_
-96. **Idempotency keys** — Adds a stable key header to order writes so retries cannot duplicate them. _Primary file: `src/features/feature-pack/utils.ts`_
+96. **Stable order keys** — Adds a stable key header to order writes; the backend does not consume it yet, so retries require manual review. _Primary file: `src/features/feature-pack/utils.ts`_
 97. **Rapid-submit dedupe** — Drops repeat submits while an identical request is still in flight. _Primary file: `src/features/feature-pack/hooks.ts`_
 98. **Notification badge** — Shows a count badge derived from current page and queue notifications. _Primary file: `src/features/feature-pack/components.tsx`_
 99. **Notification dialog** — Lists notification details in an accessible dialog with clear actions. _Primary file: `src/features/feature-pack/FeatureProvider.tsx`_
@@ -109,7 +109,7 @@
 - The in-app guide is a real route at `/features`, reachable from the sidebar and the Ctrl/Cmd+K command palette.
 - Shop-scoped auth only: `/client/auth/login`, `clientType: SHOP`, `SHOP_ADMIN` / `SHOP_STAFF` display roles.
 - 409 laundry choices show only fields the server returned. Omitted status is labelled “Status pending verification” and omitted role “Role not supplied”; the server decides on selection.
-- Order success is shown only after `POST /client-portal/shop/orders` resolves. Unsent orders stay in local storage with a stable idempotency key and are retried after reload or sign-in.
+- Order success is shown only after `POST /client-portal/shop/orders` resolves. In the system bill-service that handler is currently broken by a token-scope mismatch, so the page shows the real error. Unsent attempts stay in local storage with a stable key for manual review; they are not retried automatically because the backend does not consume idempotency keys yet.
 - Where paging is server-owned, search, date and sorting are labelled as page-local. Bills keeps its server status filter and adds an explicitly page-local outstanding-balance filter.
 - Session data stays under `ll_shop_session`; no client token is passed to unrelated routes or apps.
 - Shop Orders received counts continue to derive from `items[].received_qty`.

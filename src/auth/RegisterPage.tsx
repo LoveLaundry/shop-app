@@ -42,7 +42,7 @@ export function RegisterPage() {
       announce(`${Object.keys(errors).length} fields need attention before the request can be prepared.`)
       return
     }
-    announce('Access request is ready. Copy it or open an email draft.')
+    announce('Access request is ready. Copy the details and send them through your normal channel.')
   }
 
   async function copyRequest() {

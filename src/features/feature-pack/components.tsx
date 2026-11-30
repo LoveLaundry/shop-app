@@ -923,7 +923,7 @@ export function DataTable<T>({
     controller.sortKey !== key ? ArrowUpDown : controller.sortDirection === 'asc' ? ArrowUp : ArrowDown
 
   const toolbar = (
-    <div className={serverPagination ? 'fp-table-toolbar fp-local-filter' : 'fp-table-toolbar'}>
+    <div className="fp-table-toolbar">
       <label className="fp-search" htmlFor={`${id}-search`}>
         <span className="sr-only">Search {caption.toLowerCase()}</span>
         <Search aria-hidden="true" />

@@ -14,9 +14,10 @@ session, draft order text, display preferences and unsent-order retries.
 
 1. The tenant comes from the server-confirmed account session, never from a guessed URL, body or query value.
 2. Money is computed by `bill_service`. This app never re-adds totals.
-3. Orders are written only through the existing `POST /client-portal/shop/orders`. A local queue entry is not a confirmed order; success is shown only after the POST resolves.
-4. No feature assumes an endpoint that is not wired in this app. Gate passes, linen tags, deliveries and separate invoices belong to other portals.
-5. Association candidates from a 409 show only fields the server returned. Missing status or role is labelled as pending verification or not supplied.
+3. Orders are written only through the declared `POST /client-portal/shop/orders`. A local queue entry is not a confirmed order; success is shown only after the POST resolves.
+4. In the system bill-service this order handler currently reads the wrong token scope and fails. The Orders page shows that real error; no order is invented. Automatic retries are disabled and the local queue requires manual review because the backend does not consume idempotency keys yet.
+5. No feature assumes an endpoint that is not wired in this app. Gate passes, linen tags, deliveries and separate invoices belong to other portals.
+6. Association candidates from a 409 show only fields the server returned. Missing status or role is labelled as pending verification or not supplied.
 
 ## Run
 

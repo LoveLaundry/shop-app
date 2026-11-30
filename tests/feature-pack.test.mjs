@@ -129,3 +129,21 @@ test('session and form helpers cover expiry, strength and validation', () => {
   assert.equal(u.statusTone('PAID'), 'positive')
   assert.equal(u.bulkLabel(2), '2 rows selected')
 })
+
+test('local queue scope separates shop accounts and deduplicates retries', () => {
+  const first = u.shopAccountScope({ laundry: 'L1', clientName: 'Central Shop', name: 'shop-a' })
+  const second = u.shopAccountScope({ laundry: 'L1', clientName: 'Central Shop', name: 'shop-b' })
+  assert.notEqual(first, second)
+  assert.match(first, /L1/)
+  assert.match(first, /Central Shop/)
+  assert.equal(u.shopAccountScope(null), 'signed-out')
+
+  const rows = [
+    { id: 'order-1', createdAt: 10, label: 'first' },
+    { id: 'order-1', createdAt: 20, label: 'retry' },
+    { id: 'order-2', createdAt: 5, label: 'other' },
+  ]
+  const deduped = u.dedupeById(rows)
+  assert.equal(deduped.length, 2)
+  assert.equal(deduped.find((row) => row.id === 'order-1').label, 'retry')
+})

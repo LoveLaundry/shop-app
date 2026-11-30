@@ -200,6 +200,12 @@ export function OrdersPage() {
       ) : null}
 
       {pendingOrders.length > 0 ? (
+        <Notice tone="warning" title="Check before retrying">
+          This backend does not consume idempotency keys yet. If a confirmation was lost, a retry can create a second order.
+        </Notice>
+      ) : null}
+
+      {pendingOrders.length > 0 ? (
         <div className="fp-pending-list" role="status">
           {pendingOrders.map((order) => (
             <div key={order.id} className="fp-pending-row">
