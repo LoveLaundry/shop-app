@@ -20,6 +20,7 @@ import {
   WashingMachine,
 } from 'lucide-react'
 import { appConfig } from '../config/app'
+import { BeyondCredit } from '../ui/BeyondCredit'
 import { useAuth } from '../auth/AuthContext'
 import { ThemeSwitcher } from '../ll-theme'
 import {
@@ -254,6 +255,7 @@ export function AppShell() {
               <Info aria-hidden="true" />
               About this portal
             </NavLink>
+            <BeyondCredit />
           </div>
         </footer>
       </div>

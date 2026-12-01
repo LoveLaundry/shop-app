@@ -3,6 +3,7 @@ import { Link, Navigate } from 'react-router-dom'
 import { ArrowRight, Building2, Info, ShieldCheck, UserRound } from 'lucide-react'
 import { appConfig } from '../config/app'
 import { AuthVisual } from '../ui/AuthVisual'
+import { BeyondCredit } from '../ui/BeyondCredit'
 import { Field, PasswordField, useFeature } from '../features/feature-pack'
 import {
   associationRoleLabel,
@@ -192,6 +193,7 @@ export function LoginPage() {
               About this portal
             </Link>
           </p>
+          <div className="auth-company-credit"><BeyondCredit /></div>
         </div>
       </div>
     </main>

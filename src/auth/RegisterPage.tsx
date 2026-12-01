@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import { ArrowLeft, Info, Mail, ShieldAlert } from 'lucide-react'
 import { appConfig } from '../config/app'
 import { AuthVisual } from '../ui/AuthVisual'
+import { BeyondCredit } from '../ui/BeyondCredit'
 import { CharacterCounter, ErrorSummary, Field, useFeature } from '../features/feature-pack'
 import { useFieldValidation } from '../features/feature-pack/hooks'
 import { normalizeError, validateAccessRequest, type AccessRequestView } from '../features/feature-pack/utils'
@@ -171,6 +172,7 @@ export function RegisterPage() {
               About this portal
             </Link>
           </p>
+          <div className="auth-company-credit"><BeyondCredit /></div>
         </div>
       </div>
     </main>
