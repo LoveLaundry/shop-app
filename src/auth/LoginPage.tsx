@@ -152,6 +152,7 @@ export function LoginPage() {
                       autoComplete="username"
                       className="field-input"
                       placeholder="Your account username"
+                      required
                       aria-invalid={Boolean(validation.errorFor('username'))}
                       aria-describedby={validation.errorFor('username') ? 'login-username-error' : undefined}
                     />

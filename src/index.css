@@ -1617,6 +1617,12 @@ button.hover\:border-slate-900:hover { border-color: var(--brand) !important; }
   }
 }
 
+.auth-layout :where(a, button, summary, [tabindex], input, select, textarea):focus-visible,
+.about-layout :where(a, button, summary, [tabindex], input, select, textarea):focus-visible {
+  outline: 2px solid var(--text-primary);
+  outline-offset: 2px;
+}
+
 /* ── Feature pack: shell utilities ─────────────────────────────────────── */
 .fp-skip-link {
   position: fixed;
