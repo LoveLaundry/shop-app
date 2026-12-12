@@ -1,62 +1,38 @@
-import axios from 'axios'
 import { clearSession, getToken } from '../session'
+import { createApiClient, errorStatus, normalizeError } from '../ll_web'
+
+export { errorStatus }
+
+function onUnauthorized() {
+  clearSession()
+  // The shell listens for this and drops session-scoped caches and UI
+  // state at the same moment the token disappears.
+  window.dispatchEvent(new CustomEvent('ll:session-expired'))
+  if (!window.location.pathname.startsWith('/login')) {
+    window.location.assign('/login')
+  }
+}
+
+const shared = {
+  getToken,
+  onUnauthorized,
+  config: { timeout: 15000 },
+} as const
 
 /** Shop client sign-in and session status. */
-export const authApi = axios.create({
+export const authApi = createApiClient(
   // Same origin in production: nginx proxies /api/user to user-service.
-  baseURL: import.meta.env.VITE_USER_API_URL ?? '/api/user',
-  timeout: 10000,
-  headers: { 'Content-Type': 'application/json' },
-})
+  import.meta.env.VITE_USER_API_URL ?? '/api/user',
+  { ...shared, config: { timeout: 10000 } },
+)
 
 /** Operational data (account summary, bills and orders). */
-export const dataApi = axios.create({
+export const dataApi = createApiClient(
   // Same origin in production: nginx proxies /api/bills to bill_service.
-  baseURL: import.meta.env.VITE_BILL_API_URL ?? '/api/bills',
-  timeout: 15000,
-  headers: { 'Content-Type': 'application/json' },
-})
-
-for (const instance of [authApi, dataApi]) {
-  instance.interceptors.request.use((config) => {
-    const token = getToken()
-    if (token) config.headers.Authorization = `Bearer ${token}`
-    return config
-  })
-
-  instance.interceptors.response.use(
-    (response) => response,
-    (error: unknown) => {
-      const status = axios.isAxiosError(error) ? error.response?.status : undefined
-      // Only 401 means "this session is gone". A 403 means the account exists
-      // but may not do this — dropping the session there would sign out a user
-      // for opening a page they were never allowed to see.
-      if (status === 401) {
-        clearSession()
-        // The shell listens for this and drops session-scoped caches and UI
-        // state at the same moment the token disappears.
-        window.dispatchEvent(new CustomEvent('ll:session-expired'))
-        if (!window.location.pathname.startsWith('/login')) {
-          window.location.assign('/login')
-        }
-      }
-      return Promise.reject(error)
-    },
-  )
-}
-
-/** HTTP status for an API error, when the server answered at all. */
-export function errorStatus(error: unknown): number | undefined {
-  return axios.isAxiosError(error) ? error.response?.status : undefined
-}
+  import.meta.env.VITE_BILL_API_URL ?? '/api/bills',
+  shared,
+)
 
 export function errorMessage(error: unknown): string {
-  if (axios.isAxiosError(error)) {
-    const detail = (error.response?.data as { detail?: unknown } | undefined)?.detail
-    if (typeof detail === 'string' && detail.trim()) return detail
-    if (error.response?.status === 404) return 'The requested information is not available yet.'
-    if (error.code === 'ECONNABORTED') return 'The server took too long to respond. Try again.'
-    if (!error.response) return 'Cannot reach the server. Check your connection.'
-  }
-  return 'Something went wrong. Try again.'
+  return normalizeError(error)
 }
