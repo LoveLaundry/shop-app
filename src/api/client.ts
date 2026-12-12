@@ -18,6 +18,7 @@ const shared = {
   // withCredentials. No Bearer header is attached to requests.
   getToken: () => null,
   onUnauthorized,
+  withCredentials: true,
   config: { timeout: 15000 },
 } as const
 
