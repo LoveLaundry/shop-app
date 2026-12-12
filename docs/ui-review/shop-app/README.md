@@ -1,35 +1,21 @@
-# shop-app UI review
+# shop-app UI review screenshots
 
-Captured with Playwright (Chromium) against `vite dev` with the API mocked.
-Every page was screenshotted at 360px, 768px and 1280px in light and dark
-themes: `{360,768,1280}/{light,dark}/<route>.png`.
+Captured with Playwright (chromium) against the Vite dev server with all
+`/api/user` and `/api/bills` requests mocked. Session seeded via
+`localStorage['ll_shop_session']`; theme via `localStorage['lovelaundry-theme']`.
 
-## Findings and fixes (this pass)
+- Routes: `/login`, `/register`, `/about`, `/` (Today), `/orders`,
+  `/orders/new`, `/bills`, `/features`
+- Widths: 360, 768, 1280 px · Themes: light, dark
+- Layout: `<width>/<theme>/<route>.png` (full page)
 
-- **Touch targets below 44px everywhere at ≤768px** — buttons, icon buttons,
-  nav links and selects were ~36–40px. Added a ≤1023px rule raising all
-  interactive elements to 44px minimum (matching the compact-nav breakpoint).
-- **No safe-area handling** — added `env(safe-area-inset-top)` padding on the
-  sticky topbar and `safe-area-inset-bottom` on the footer for notched phones.
-- **NewOrderPage** — renamed steps to Items → Review → Confirm; added a
-  sticky running-total bar (lines · pieces, always visible, safe-area aware);
-  quantity steppers (−/+ buttons, numeric keyboard kept); item search filter
-  when there are more than 6 lines; and a real confirmation screen after the
-  server accepts the order instead of an instant redirect. Double-submit was
-  already guarded (`useSubmitGuard` + stable idempotency key).
-- **TodayPage** — added a "Today" panel: orders raised today, pending
-  pickups count, and the latest few order links. Refresh button and
-  last-updated timestamp were already present.
-- **SectionPage** — deleted; it was unrouted dead code (nav only contains
-  real screens).
+Audit result: no horizontal overflow, no console/page errors, no interactive
+elements below 44 px at ≤768 px widths, on every route in both themes.
 
-## Verified already in place
+Regenerate:
 
-- Payment recording with idempotency key + payment history in the bill
-  detail drawer; status filter (server) + outstanding toggle + search/sort.
-- Offline indicator chip in the shell; order queue survives failed sends
-  with retry; order form draft persistence.
-- Login uses the shared `PasswordField` (show/hide) with aria wiring;
-  Register is an access-request form with inline validation.
-- `.env.production` was never committed; `.env.example` documents the vars.
-- All chunks < 500 kB; no lazy routes needed at this size.
+```sh
+npm run dev -- --port 5174
+OUT_DIR=docs/ui-review/shop-app BASE_URL=http://localhost:5174 \
+  node /path/to/shoot-shop.mjs
+```
