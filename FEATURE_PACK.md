@@ -115,3 +115,14 @@
 - Shop Orders received counts continue to derive from `items[].received_qty`.
 - Uses the existing theme, tokens and Lucide icons; no dependencies were added for the feature pack.
 - Verified after this pass: `npm test` (12/12 passed), `npx tsc --noEmit` (no errors) and `npm run build` (succeeded; Node 20.16 prints a Vite engine warning only).
+
+## Phase 5 additions — bills payments and notifications
+
+Features added on top of the 100-item catalogue; they consume the bill-service client-portal shop endpoints.
+
+- **Payment recording on bills** — Outstanding shop bills can record a payment via `POST /client-portal/shop/bills/{id}/payments` with a stable `X-Idempotency-Key` so retries cannot double-record. _(src/pages/BillsPage.tsx)_
+- **Payment history** — Bill detail renders the `payments` array returned by `GET /client-portal/shop/bills/{id}`. _(src/pages/BillsPage.tsx)_
+- **Server-backed notifications** — The shell polls `GET /client-portal/notifications` and republishes notices through the feature-pack notification channel. _(src/shell/AppShell.tsx)_
+- **Shared API client** — `src/api/client.ts` is built on the vendored `ll_web` `createApiClient` factory (token attach, 401 teardown, opt-in idempotent-write retry keys) shared with hotel-app and quotations-ui. _(src/ll_web/, ../ll_web/)_
+
+Validation: `npm run build` and `npm test` pass on this checkout.
