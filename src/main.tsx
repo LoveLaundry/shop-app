@@ -5,7 +5,7 @@ import { App } from './App'
 // pack's responsive/readability CSS is imported by its provider and therefore
 // still lands last in the bundle.
 import './index.css'
-import 'll-ui/tokens.css'
+import './ll-ui/tokens.css'
 import { ThemeProvider } from './ll-theme'
 
 const root = document.getElementById('root')
