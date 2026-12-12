@@ -8,6 +8,18 @@ import { LastUpdated, SkeletonRows } from '../features/feature-pack/components'
 import { useAuth } from '../auth/AuthContext'
 import { PageHeader, Stat, StateBox } from '../ui/kit'
 
+interface OrderRow {
+  id: string
+  gate_pass_number?: string
+  status?: string
+  receiving_date?: string | null
+}
+
+interface OrdersResponse {
+  total?: number
+  items?: OrderRow[]
+}
+
 interface Summary {
   shop: string
   laundry_id: string
@@ -23,6 +35,16 @@ export function TodayPage() {
   const navigate = useNavigate()
   const { publishNotifications, pendingOrders, toast } = useFeature()
   const { data, error, loading, revalidating, updatedAt, reload } = useCachedQuery<Summary>('/client-portal/shop/summary')
+  const todayOrders = useCachedQuery<OrdersResponse>('/client-portal/shop/orders', { limit: 25 })
+  const todaysOrders = useMemo(() => {
+    const today = new Date().toDateString()
+    return (todayOrders.data?.items ?? []).filter(
+      (order) => order.receiving_date && new Date(order.receiving_date).toDateString() === today,
+    )
+  }, [todayOrders.data])
+  const pendingPickups = todaysOrders.filter((order) =>
+    ['DRAFT', 'RECEIVED'].includes(String(order.status ?? '').toUpperCase()),
+  )
 
   usePageShortcuts(reload, () => undefined)
   useGlobalRefresh(reload)
@@ -117,6 +139,38 @@ export function TodayPage() {
           </div>
         ) : null}
       </StateBox>
+
+      <section className="panel panel-pad mt-4" aria-labelledby="today-activity">
+        <div className="fp-detail-grid">
+          <div>
+            <h2 id="today-activity" className="fp-detail-subtitle" style={{ margin: 0 }}>Today</h2>
+            <p className="fp-muted" style={{ margin: '0.25rem 0 0' }}>
+              {todaysOrders.length === 0
+                ? 'No orders raised today.'
+                : `${todaysOrders.length} order${todaysOrders.length === 1 ? '' : 's'} raised today.`}
+            </p>
+          </div>
+          <div>
+            <span className="fp-detail-subtitle" style={{ display: 'block' }}>Pending pickups</span>
+            <strong>{pendingPickups.length}</strong>
+            <p className="fp-muted" style={{ margin: '0.25rem 0 0' }}>
+              {pendingPickups.length === 0 ? 'Nothing waiting on the laundry.' : 'Awaiting laundry receipt.'}
+            </p>
+          </div>
+        </div>
+        {todaysOrders.length > 0 ? (
+          <ul className="fp-payment-list" style={{ marginTop: '0.75rem' }}>
+            {todaysOrders.slice(0, 5).map((order) => (
+              <li key={order.id}>
+                <span>
+                  <Link to="/orders" className="text-link">{order.gate_pass_number || order.id}</Link>
+                  {' · '}{String(order.status ?? '').replaceAll('_', ' ').toLowerCase()}
+                </span>
+              </li>
+            ))}
+          </ul>
+        ) : null}
+      </section>
 
       {lastSignIn ? (
         <p className="fp-signin-note">

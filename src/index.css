@@ -3093,3 +3093,144 @@ button.hover\:border-slate-900:hover { border-color: var(--brand) !important; }
   font-size: 0.8rem;
   color: var(--danger, #dc2626);
 }
+
+/* ── Touch targets ────────────────────────────────────────────────────────
+   Shop staff use phones: every interactive element gets at least a 44px
+   target at phone and tablet widths (the shell switches to compact
+   navigation below 1024px). */
+@media (max-width: 1023px) {
+  :root body :where(button, a, [role='button'], select):not(.sr-only):not(.sr-only *) {
+    min-height: 44px;
+  }
+  :root body :where(button, [role='button'], select):not(.sr-only):not(.sr-only *) {
+    min-width: 44px;
+  }
+}
+
+/* Respect the device safe area on notched phones. The topbar had no top
+   padding, so the inset is purely additive there; the footer keeps its own
+   padding and only gains the inset on top of it. */
+@supports (padding: env(safe-area-inset-top)) {
+  .app-topbar {
+    padding-top: env(safe-area-inset-top);
+  }
+  .app-footer-inner {
+    padding-bottom: calc(0.9rem + env(safe-area-inset-bottom));
+  }
+}
+
+/* ── New order step flow ────────────────────────────────────────────────── */
+.fp-order-totalbar {
+  position: sticky;
+  bottom: 0;
+  z-index: 20;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin: 0 -1rem;
+  padding: 0.7rem 1rem calc(0.7rem + env(safe-area-inset-bottom, 0px));
+  border-top: 1px solid var(--border);
+  background: var(--surface);
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--text-primary);
+  box-shadow: 0 -6px 18px -12px var(--shadow-color, rgb(0 0 0 / 0.25));
+}
+
+.fp-order-totalbar__hint {
+  font-size: 0.75rem;
+  font-weight: 500;
+  color: var(--text-muted);
+}
+
+.fp-qty-stepper {
+  display: inline-flex;
+  align-items: stretch;
+  width: 100%;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md, 0.6rem);
+  overflow: hidden;
+  background: var(--surface);
+}
+
+.fp-qty-stepper .field-input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  border-radius: 0;
+  text-align: center;
+}
+
+.fp-qty-stepper__btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  min-height: 44px;
+  border: 0;
+  background: var(--surface-2, var(--surface));
+  color: var(--text-primary);
+  cursor: pointer;
+}
+
+.fp-qty-stepper__btn:hover:not(:disabled) {
+  background: var(--surface-3, var(--surface-2, var(--surface)));
+}
+
+.fp-qty-stepper__btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.fp-qty-stepper__btn svg {
+  width: 16px;
+  height: 16px;
+}
+
+.fp-line-search {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  max-width: 22rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md, 0.6rem);
+  padding: 0 0.75rem;
+  color: var(--text-faint, var(--text-muted));
+}
+
+.fp-line-search input {
+  flex: 1;
+  min-height: 42px;
+  border: 0;
+  background: transparent;
+  font-size: 0.875rem;
+  color: var(--text-primary);
+}
+
+.fp-line-search input:focus {
+  outline: none;
+}
+
+.fp-order-confirm {
+  display: grid;
+  justify-items: start;
+  gap: 0.75rem;
+}
+
+.fp-order-confirm__icon {
+  width: 40px;
+  height: 40px;
+  color: var(--success, #16a34a);
+}
+
+.fp-order-confirm__title {
+  margin: 0;
+  font-size: 1.25rem;
+}
+
+.fp-order-confirm p {
+  margin: 0;
+  color: var(--text-secondary);
+}

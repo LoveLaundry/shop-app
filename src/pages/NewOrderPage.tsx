@@ -1,6 +1,6 @@
 import { useMemo, useRef, useState, type FormEvent } from 'react'
-import { useNavigate } from 'react-router-dom'
-import { ArrowLeft, ArrowRight, Plus, Send, Trash2 } from 'lucide-react'
+import { Link, useNavigate } from 'react-router-dom'
+import { ArrowLeft, ArrowRight, CheckCircle2, Minus, Plus, Search, Send, Trash2 } from 'lucide-react'
 import {
   AutosaveIndicator,
   CharacterCounter,
@@ -26,7 +26,8 @@ import { Notice, PageHeader, Panel } from '../ui/kit'
 
 const EMPTY: OrderLineView = { item_name: '', quantity: '', unit: 'pcs' }
 const EMPTY_DRAFT = { lines: [{ ...EMPTY }], notes: '' }
-const STEPS = ['Lines', 'Review', 'Send']
+const STEPS = ['Items', 'Review', 'Confirm']
+const SEARCH_THRESHOLD = 6
 
 export function NewOrderPage() {
   const navigate = useNavigate()
@@ -38,6 +39,8 @@ export function NewOrderPage() {
   const notes = draft.value.notes
   const guard = useSubmitGuard()
   const [step, setStep] = useState(0)
+  const [sent, setSent] = useState<{ id?: string; status?: string } | null>(null)
+  const [lineQuery, setLineQuery] = useState('')
   const [error, setError] = useState<string | null>(null)
   const [showAllErrors, setShowAllErrors] = useState(false)
   // The same key must be reused when a failed write is retried.
@@ -47,6 +50,17 @@ export function NewOrderPage() {
   const validation = useFieldValidation(errors)
   const duplicates = useMemo(() => duplicateKeys(lines, (line) => line.item_name), [lines])
   const isValid = lines.length > 0 && Object.keys(errors).length === 0
+  const totalPieces = lines.reduce((sum, line) => sum + (Number(line.quantity) > 0 ? Number(line.quantity) : 0), 0)
+  const needle = lineQuery.trim().toLowerCase()
+  const visibleLines = useMemo(
+    () =>
+      needle
+        ? lines
+            .map((line, index) => ({ line, index }))
+            .filter(({ line }) => `${line.item_name} ${line.unit}`.toLowerCase().includes(needle))
+        : lines.map((line, index) => ({ line, index })),
+    [lines, needle],
+  )
 
   function updateLines(next: OrderLineView[]) {
     draft.setValue((current) => ({ ...current, lines: next }))
@@ -126,10 +140,9 @@ export function NewOrderPage() {
         if (!result.ok) throw new Error(result.error ?? 'The order was not confirmed.')
         draft.discard()
         orderKey.current = null
-        navigate('/orders', {
-          replace: true,
-          state: { created: true, orderId: result.id, orderStatus: result.status },
-        })
+        setSent({ id: result.id, status: result.status })
+        setStep(2)
+        announce('Order sent. Review the confirmation below.')
       })
       if (!sent) setError('This order is already being sent. Wait for the confirmation before trying again.')
     } catch (caught) {
@@ -144,7 +157,6 @@ export function NewOrderPage() {
   }
 
   const visibleErrors = showAllErrors ? errors : {}
-  const totalPieces = lines.reduce((sum, line) => sum + (Number(line.quantity) > 0 ? Number(line.quantity) : 0), 0)
 
   return (
     <>
@@ -162,15 +174,65 @@ export function NewOrderPage() {
 
       {draft.hasDraft ? <DraftBanner onRestore={draft.restore} onDiscard={draft.discard} /> : null}
 
+      <div className="fp-order-totalbar" role="status" aria-live="polite">
+        <span>{pluralize(lines.length, 'line')} · {pluralize(totalPieces, 'piece')}</span>
+        <span className="fp-order-totalbar__hint">
+          {step === 0 ? 'Check the lines, then review' : step === 1 ? 'Confirm to send to the laundry' : 'Order sent'}
+        </span>
+      </div>
+
       <form onSubmit={(event) => void submit(event)} noValidate className="space-y-5">
-        {step === 0 ? (
+        {step === 2 && sent ? (
+          <Panel>
+            <div className="fp-order-confirm" role="status">
+              <CheckCircle2 className="fp-order-confirm__icon" aria-hidden="true" />
+              <h2 className="fp-order-confirm__title">Order sent</h2>
+              <p>
+                {sent.id ? <>Order ID: <strong>{sent.id}</strong>. </> : null}
+                {sent.status ? <>Status: <strong>{sent.status.replaceAll('_', ' ')}</strong>. </> : null}
+                The laundry counts the pieces on arrival; received totals appear on the Orders screen.
+              </p>
+              <div className="flex flex-wrap gap-3">
+                <Link to="/orders" className="btn btn-primary">
+                  <ArrowRight /> View orders
+                </Link>
+                <button
+                  type="button"
+                  className="btn btn-secondary"
+                  onClick={() => {
+                    setSent(null)
+                    setStep(0)
+                  }}
+                >
+                  <Plus /> New order
+                </button>
+              </div>
+            </div>
+          </Panel>
+        ) : step === 0 ? (
           <Panel>
             <fieldset disabled={guard.busy} className="min-w-0">
               <legend className="sr-only">Order lines</legend>
               <ErrorSummary errors={visibleErrors} idFor={(key) => `order-${key}`} />
 
+              {lines.length > SEARCH_THRESHOLD ? (
+                <label className="fp-line-search">
+                  <Search size={14} aria-hidden="true" />
+                  <span className="sr-only">Filter order lines</span>
+                  <input
+                    value={lineQuery}
+                    onChange={(event) => setLineQuery(event.target.value)}
+                    placeholder={`Filter ${lines.length} lines…`}
+                    aria-label="Filter order lines by name or unit"
+                  />
+                </label>
+              ) : null}
+              {needle && visibleLines.length === 0 ? (
+                <p className="fp-muted" role="status">No lines match “{lineQuery.trim()}”.</p>
+              ) : null}
+
               <div className="space-y-3">
-                {lines.map((line, index) => {
+                {visibleLines.map(({ line, index }) => {
                   const nameError = validation.errorFor(`line-${index}-name`) ?? visibleErrors[`line-${index}-name`]
                   const quantityError = validation.errorFor(`line-${index}-quantity`) ?? visibleErrors[`line-${index}-quantity`]
                   return (
@@ -200,20 +262,39 @@ export function NewOrderPage() {
                         error={quantityError}
                         help="Whole pieces only. The laundry recounts on arrival."
                       >
-                        <input
-                          id={`order-line-${index}-quantity`}
-                          className="field-input"
-                          type="number"
-                          min="1"
-                          step="1"
-                          inputMode="numeric"
-                          placeholder="0"
-                          value={line.quantity}
-                          aria-label={`Item ${index + 1} quantity`}
-                          aria-invalid={Boolean(quantityError)}
-                          onChange={(event) => update(index, { quantity: event.target.value })}
-                          onBlur={() => validation.markTouched(`line-${index}-quantity`)}
-                        />
+                        <span className="fp-qty-stepper">
+                          <button
+                            type="button"
+                            className="fp-qty-stepper__btn"
+                            aria-label={`Decrease quantity for item ${index + 1}`}
+                            disabled={Number(line.quantity) <= 1}
+                            onClick={() => update(index, { quantity: String(Math.max(1, (Number(line.quantity) || 1) - 1)) })}
+                          >
+                            <Minus aria-hidden="true" />
+                          </button>
+                          <input
+                            id={`order-line-${index}-quantity`}
+                            className="field-input"
+                            type="number"
+                            min="1"
+                            step="1"
+                            inputMode="numeric"
+                            placeholder="0"
+                            value={line.quantity}
+                            aria-label={`Item ${index + 1} quantity`}
+                            aria-invalid={Boolean(quantityError)}
+                            onChange={(event) => update(index, { quantity: event.target.value })}
+                            onBlur={() => validation.markTouched(`line-${index}-quantity`)}
+                          />
+                          <button
+                            type="button"
+                            className="fp-qty-stepper__btn"
+                            aria-label={`Increase quantity for item ${index + 1}`}
+                            onClick={() => update(index, { quantity: String((Number(line.quantity) || 0) + 1) })}
+                          >
+                            <Plus aria-hidden="true" />
+                          </button>
+                        </span>
                       </Field>
                       <Field label="Unit" htmlFor={`order-line-${index}-unit`}>
                         <input
@@ -313,24 +394,26 @@ export function NewOrderPage() {
           </Notice>
         ) : null}
 
-        <div className="flex flex-wrap gap-3">
-          <button type="submit" disabled={guard.busy || (step === 0 && !isValid)} className="btn btn-primary">
-            <Send />
-            {guard.busy ? 'Waiting for confirmation…' : step === 0 ? 'Review order' : 'Send order'}
-          </button>
-          <button
-            type="button"
-            onClick={() => (step === 1 ? setStep(0) : void navigate('/orders'))}
-            disabled={guard.busy}
-            className="btn btn-secondary"
-          >
-            <ArrowLeft />
-            {step === 1 ? 'Back' : 'Cancel'}
-          </button>
-          {step === 1 ? (
-            <span className="fp-autosave" aria-hidden="true"><ArrowRight /> Sends as soon as you confirm</span>
-          ) : null}
-        </div>
+        {step !== 2 ? (
+          <div className="flex flex-wrap gap-3">
+            <button type="submit" disabled={guard.busy || (step === 0 && !isValid)} className="btn btn-primary">
+              <Send />
+              {guard.busy ? 'Waiting for confirmation…' : step === 0 ? 'Review order' : 'Send order'}
+            </button>
+            <button
+              type="button"
+              onClick={() => (step === 1 ? setStep(0) : void navigate('/orders'))}
+              disabled={guard.busy}
+              className="btn btn-secondary"
+            >
+              <ArrowLeft />
+              {step === 1 ? 'Back' : 'Cancel'}
+            </button>
+            {step === 1 ? (
+              <span className="fp-autosave" aria-hidden="true"><ArrowRight /> Sends as soon as you confirm</span>
+            ) : null}
+          </div>
+        ) : null}
       </form>
     </>
   )
