@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { NavLink, Outlet, useLocation } from 'react-router-dom'
+import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import type { LucideIcon } from 'lucide-react'
 import {
   Accessibility,
@@ -33,6 +33,7 @@ import {
 } from '../features/feature-pack'
 import { associationRoleLabel, associationStatusLabel, friendlyRole, isActiveAssociation, relativeTime } from '../features/feature-pack/utils'
 import { useLastLaundry, useScrolled, useSidebarCollapsed } from '../features/feature-pack/hooks'
+import { useQuery } from '../api/hooks'
 import clsx from 'clsx'
 
 /** Only routes that exist in this app. Unbuilt screens get no fake links. */
@@ -63,11 +64,33 @@ export function AppShell() {
   const {
     safeSignOut,
     notifications,
+    publishNotifications,
     openCommand,
     openNotifications,
     openDisplay,
     openShortcuts,
   } = useFeature()
+  const navigate = useNavigate()
+
+  // Live portal notices (outstanding bills) feed the same bell dialog the
+  // pages use; a failed fetch simply leaves the local notices in place.
+  const serverNotices = useQuery<{ items?: { type: string; ref_id: string; title: string; detail?: string | null; created_at?: string }[] }>(
+    '/client-portal/notifications',
+    { limit: 50 },
+  )
+  useEffect(() => {
+    publishNotifications(
+      'server',
+      (serverNotices.data?.items ?? []).map((item) => ({
+        id: `srv-${item.type}-${item.ref_id}`,
+        title: item.title,
+        detail: item.detail ?? '',
+        tone: 'warning' as const,
+        actionLabel: 'Open bills',
+        onAction: () => navigate('/bills'),
+      })),
+    )
+  }, [serverNotices.data, publishNotifications, navigate])
 
   // 5 — A route change always dismisses the mobile drawer.
   useEffect(() => {

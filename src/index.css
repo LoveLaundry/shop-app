@@ -3044,3 +3044,52 @@ button.hover\:border-slate-900:hover { border-color: var(--brand) !important; }
     transition: none;
   }
 }
+
+/* ── Bill payment recording ────────────────────────────────────────────── */
+.fp-payment-list {
+  display: grid;
+  gap: 0.35rem;
+  margin: 0.4rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.fp-payment-list li {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.8rem;
+  font-size: 0.78rem;
+}
+
+.fp-payment-form {
+  display: grid;
+  gap: 0.6rem;
+  margin-top: 1rem;
+  padding: 0.9rem 1rem;
+  border: 1px dashed var(--border-color, #cbd5e1);
+  border-radius: 0.9rem;
+}
+
+.fp-payment-form h4 {
+  margin: 0;
+  font-size: 0.85rem;
+}
+
+.fp-payment-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
+  gap: 0.6rem;
+}
+
+.fp-payment-grid label {
+  display: grid;
+  gap: 0.25rem;
+  font-size: 0.78rem;
+  color: var(--text-muted);
+}
+
+.fp-payment-error {
+  margin: 0;
+  font-size: 0.8rem;
+  color: var(--danger, #dc2626);
+}

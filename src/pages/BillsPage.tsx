@@ -1,7 +1,8 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Copy, RefreshCw } from 'lucide-react'
-import { formatDate, formatMoney, useCachedQuery, useFeature } from '../features/feature-pack'
+import { dataApi } from '../api/client'
+import { formatDate, formatMoney, useCachedQuery, useFeature, makeIdempotencyKey } from '../features/feature-pack'
 import {
   DataTable,
   IconButton,
@@ -38,9 +39,20 @@ interface BillLine {
   amount?: number
 }
 
+interface PaymentRecord {
+  amount: number | string
+  payment_method?: string | null
+  payment_date?: string | null
+  recorded_at?: string | null
+  reference?: string | null
+  notes?: string | null
+  recorded_by?: string | null
+}
+
 interface BillDetail extends ShopBill {
   items?: BillLine[]
   notes?: string | null
+  payments?: PaymentRecord[]
 }
 
 interface Response {
@@ -65,11 +77,145 @@ function hasOutstandingBalance(bill: ShopBill): boolean {
   return OUTSTANDING_STATUSES.has(String(bill.payment_status ?? '').toUpperCase())
 }
 
+const PAYMENT_METHODS = ['BANK_TRANSFER', 'CASH', 'CARD', 'CHEQUE']
+
+/** Records a payment the shop says it has made; the laundry still reconciles. */
+function RecordPaymentForm({
+  bill,
+  currency,
+  onRecorded,
+}: {
+  bill: ShopBill
+  currency?: string | null
+  onRecorded: () => void
+}) {
+  const { toast } = useFeature()
+  const [open, setOpen] = useState(false)
+  const [payAmount, setPayAmount] = useState('')
+  const [method, setMethod] = useState('BANK_TRANSFER')
+  const [reference, setReference] = useState('')
+  const [notes, setNotes] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  // One key per opened form: a retry of the same submit dedupes server-side.
+  const keyRef = useRef<string | null>(null)
+
+  const balance = amount(bill.balance ?? (amount(bill.grand_total) - amount(bill.paid_amount)))
+  if (balance <= 0) return null
+
+  async function submit() {
+    const value = Number(payAmount)
+    if (!Number.isFinite(value) || value <= 0) {
+      setError('Enter a payment amount greater than zero.')
+      return
+    }
+    if (value > balance + 0.01) {
+      setError(`Amount cannot exceed the outstanding balance of ${formatMoney(balance, currency ?? bill.currency)}.`)
+      return
+    }
+    setBusy(true)
+    setError(null)
+    keyRef.current ??= makeIdempotencyKey('shop-payment')
+    try {
+      await dataApi.post(
+        `/client-portal/shop/bills/${bill.id}/payments`,
+        {
+          amount: value,
+          payment_method: method,
+          payment_date: null,
+          reference: reference.trim() || null,
+          notes: notes.trim() || null,
+        },
+        { headers: { 'X-Idempotency-Key': keyRef.current } },
+      )
+      toast('Payment recorded. The laundry will reconcile it.', 'success')
+      keyRef.current = null
+      setOpen(false)
+      setPayAmount('')
+      setReference('')
+      setNotes('')
+      onRecorded()
+    } catch (caught: unknown) {
+      const status = (caught as { response?: { status?: number } })?.response?.status
+      const detail = (caught as { response?: { data?: { detail?: unknown } } })?.response?.data?.detail
+      setError(
+        typeof detail === 'string' && detail
+          ? detail
+          : status === 409
+            ? 'This bill was updated at the same time. Refresh and try again.'
+            : 'The payment could not be recorded. Try again.',
+      )
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  if (!open) {
+    return (
+      <button type="button" className="btn btn-primary" onClick={() => setOpen(true)}>
+        Record a payment
+      </button>
+    )
+  }
+
+  return (
+    <form
+      className="fp-payment-form"
+      onSubmit={(event) => {
+        event.preventDefault()
+        void submit()
+      }}
+    >
+      <h4>Record a payment</h4>
+      <div className="fp-payment-grid">
+        <label>
+          Amount ({currency ?? 'LKR'})
+          <input
+            className="field-input"
+            type="number"
+            min="0"
+            step="0.01"
+            max={balance}
+            value={payAmount}
+            onChange={(event) => setPayAmount(event.target.value)}
+            required
+          />
+        </label>
+        <label>
+          Method
+          <select className="field-input select-input" value={method} onChange={(event) => setMethod(event.target.value)}>
+            {PAYMENT_METHODS.map((value) => <option key={value} value={value}>{value.replaceAll('_', ' ')}</option>)}
+          </select>
+        </label>
+        <label>
+          Reference <span className="fp-muted">(optional)</span>
+          <input className="field-input" value={reference} onChange={(event) => setReference(event.target.value)} maxLength={120} />
+        </label>
+        <label>
+          Notes <span className="fp-muted">(optional)</span>
+          <input className="field-input" value={notes} onChange={(event) => setNotes(event.target.value)} maxLength={1000} />
+        </label>
+      </div>
+      {error ? <p className="fp-payment-error" role="alert">{error}</p> : null}
+      <div className="fp-dialog-actions">
+        <button type="submit" className="btn btn-primary" disabled={busy}>
+          {busy ? 'Recording…' : `Record ${payAmount ? formatMoney(Number(payAmount) || 0, currency ?? bill.currency) : 'payment'}`}
+        </button>
+        <button type="button" className="btn btn-ghost" onClick={() => setOpen(false)} disabled={busy}>
+          Cancel
+        </button>
+      </div>
+    </form>
+  )
+}
+
 /** The drawer fetches only the bill the user opened. */
 function BillDetailContent({ bill, onCopy }: { bill: ShopBill; onCopy: (value: string) => void }) {
   const { data, error, loading, reload } = useCachedQuery<BillDetail>(`/client-portal/shop/bills/${bill.id}`)
   const lines = normalizeItems(data?.items) as unknown as BillLine[]
   const totals = aggregateItems(data?.items)
+  const payments = normalizeItems(data?.payments) as unknown as PaymentRecord[]
+  const currency = data?.currency ?? bill.currency
 
   if (loading) return <SkeletonRows count={4} />
   if (error) return <RetryInline onRetry={reload} message={error} />
@@ -111,6 +257,35 @@ function BillDetailContent({ bill, onCopy }: { bill: ShopBill; onCopy: (value: s
         </div>
       ) : <p className="fp-muted">No line items recorded on this bill.</p>}
       {data?.notes ? <p className="fp-detail-notes">{data.notes}</p> : null}
+
+      <p className="fp-detail-subtitle">Payments · {payments.length} recorded</p>
+      {payments.length > 0 ? (
+        <ul className="fp-payment-list">
+          {payments.map((payment, index) => (
+            <li key={`${payment.recorded_at ?? 'pay'}-${index}`}>
+              <span>
+                {formatDate(payment.payment_date ?? payment.recorded_at)}
+                {payment.payment_method ? ` · ${payment.payment_method.replaceAll('_', ' ')}` : ''}
+                {payment.reference ? ` · ${payment.reference}` : ''}
+                {payment.recorded_by ? ` · by ${payment.recorded_by}` : ''}
+              </span>
+              <strong>{formatMoney(payment.amount, currency)}</strong>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="fp-muted">No payments recorded against this bill yet.</p>
+      )}
+
+      <RecordPaymentForm
+        bill={data ?? bill}
+        currency={currency}
+        onRecorded={() => {
+          reload()
+          // Refresh the surrounding list so balances update without a reload.
+          window.dispatchEvent(new Event('ll:refresh'))
+        }}
+      />
     </div>
   )
 }
