@@ -451,6 +451,13 @@ export function toJson(rows: unknown): string {
   return JSON.stringify(rows, null, 2)
 }
 
+/** Milliseconds until a stored session expiry (epoch ms); zero when absent
+ *  or already past. The JWT itself is never kept client-side. */
+export function expiryRemainingMs(expiresAt: number | null | undefined, now = Date.now()): number {
+  if (typeof expiresAt !== 'number') return 0
+  return Math.max(0, expiresAt - now)
+}
+
 /** Milliseconds until the JWT expires; zero when absent or already expired. */
 export function sessionRemainingMs(token: string | null | undefined, now = Date.now()): number {
   if (!token) return 0

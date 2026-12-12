@@ -389,8 +389,8 @@ export function FeatureProvider({ children }: { children: ReactNode }) {
     ]
   }, [allNotifications.length, highContrast, largeText, navigate, reducedMotion, refreshPage, setDisplayPreference, toggleAppearance])
 
-  const { remaining, expiring } = useSessionCountdown(session?.token)
-  const expiryKey = session?.token ?? null
+  const { remaining, expiring } = useSessionCountdown(session?.expiresAt ?? null)
+  const expiryKey = session?.sid ?? null
   const showExpiry = expiring && dismissedExpiry !== expiryKey && Boolean(session)
 
   const value = useMemo<FeatureContextValue>(() => ({

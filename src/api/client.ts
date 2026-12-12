@@ -1,4 +1,4 @@
-import { clearSession, getToken } from '../session'
+import { clearSession } from '../session'
 import { createApiClient, errorStatus, normalizeError } from '../ll_web'
 
 export { errorStatus }
@@ -14,7 +14,9 @@ function onUnauthorized() {
 }
 
 const shared = {
-  getToken,
+  // Always null: the credential is the httpOnly cookie, sent via
+  // withCredentials. No Bearer header is attached to requests.
+  getToken: () => null,
   onUnauthorized,
   config: { timeout: 15000 },
 } as const

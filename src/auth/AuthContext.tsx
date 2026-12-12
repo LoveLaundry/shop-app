@@ -4,7 +4,8 @@ import { authApi } from '../api/client'
 import { appConfig } from '../config/app'
 import {
   clearSession,
-  isExpired,
+  expiresAtFromToken,
+  isSessionExpired,
   readLastSignIn,
   readSession,
   recordSignIn,
@@ -96,7 +97,7 @@ function laundryChoicesFrom(error: unknown): Association[] | null {
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<Session | null>(() => {
     const stored = readSession()
-    if (stored && isExpired(stored.token)) {
+    if (stored && isSessionExpired(stored)) {
       clearSession()
       clearFeatureCache()
       return null
@@ -107,6 +108,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [lastSignIn, setLastSignIn] = useState<LastSignIn | null>(() => readLastSignIn())
 
   const signOut = useCallback(() => {
+    // Best-effort: ask the API to clear the httpOnly session cookie too.
+    // Local state is cleared regardless of the outcome.
+    const path = appConfig.authKind === 'client' ? '/client/auth/logout' : '/auth/logout'
+    void authApi.post(path).catch(() => undefined)
     clearSession()
     setSession(null)
     setLaundries([])
@@ -146,21 +151,21 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       throw new Error('This account is not linked to a customer record. Contact your provider.')
     }
 
-    const next: Session = { token: String(data.access_token), user }
-    writeSession(next)
-    setSession(next)
+    // The JWT itself is never stored — it lives in the httpOnly cookie the
+    // login response just set. Only its expiry is kept for the UI countdown.
+    const next = { user, expiresAt: expiresAtFromToken(String(data.access_token ?? '')) }
+    setSession(writeSession(next))
     recordSignIn(username.trim(), user.clientName)
     setLastSignIn(readLastSignIn())
   }, [])
 
   const switchLaundry = useCallback(async (laundryId: string) => {
     const next = await switchLaundryRequest(laundryId)
-    // 56, 57, 90 — replace the token, forget the previous tenant's cached
+    // 56, 57, 90 — replace the session, forget the previous tenant's cached
     // responses and remember the choice for the next sign-in.
     clearFeatureCache()
-    writeSession(next)
+    setSession(writeSession(next))
     localStorage.setItem('ll_shop_last_laundry', JSON.stringify(laundryId))
-    setSession(next)
   }, [])
 
   // Which laundries this login can reach. Only clients can be associated with
@@ -181,7 +186,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return () => {
       cancelled = true
     }
-  }, [session?.token])
+  }, [session?.sid])
 
   // Confirm the stored session is still valid server-side. A 401 clears it via
   // the interceptor; a 403 (suspended account) must also end the session.
@@ -200,9 +205,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return () => {
       cancelled = true
     }
-    // Run once per token, not on every render.
+    // Run once per login, not on every render.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [session?.token])
+  }, [session?.sid])
 
   const value = useMemo<AuthValue>(
     () => ({

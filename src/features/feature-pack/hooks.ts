@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from 'react'
 import { dataApi, errorStatus, errorMessage } from '../../api/client'
-import { getToken } from '../../session'
+import { sessionScope } from '../../session'
 import {
   cacheKey,
   clamp,
@@ -12,7 +12,7 @@ import {
   pageRange,
   responseSizeBytes,
   retryDelay,
-  sessionRemainingMs,
+  expiryRemainingMs,
   sortRows,
   type SortDirection,
 } from './utils'
@@ -346,8 +346,7 @@ export function useCachedQuery<T>(
   params: Record<string, string | number | undefined> = {},
   options: CachedQueryOptions = {},
 ): CachedQueryResult<T> {
-  const token = getToken()
-  const scope = options.scope ?? token ?? 'anonymous'
+  const scope = options.scope ?? sessionScope()
   const serialized = JSON.stringify(params)
   const key = useMemo(() => cacheKey(scope, path, JSON.parse(serialized) as Record<string, unknown>), [scope, path, serialized])
   const cached = FEATURE_CACHE.get(key) as { data: T; at: number } | undefined
@@ -644,15 +643,16 @@ export function useTableController<T>(rows: T[], options: TableControllerOptions
   }
 }
 
-/** 59 — A ticking countdown for the expiry banner, without leaking the token. */
-export function useSessionCountdown(token: string | null | undefined): { remaining: number; expiring: boolean } {
-  const [remaining, setRemaining] = useState(() => sessionRemainingMs(token))
+/** 59 — A ticking countdown for the expiry banner, driven by the stored
+ *  expiry timestamp (the JWT itself lives in an httpOnly cookie). */
+export function useSessionCountdown(expiresAt: number | null | undefined): { remaining: number; expiring: boolean } {
+  const [remaining, setRemaining] = useState(() => expiryRemainingMs(expiresAt))
   useEffect(() => {
-    setRemaining(sessionRemainingMs(token))
-    if (!token) return
-    const timer = window.setInterval(() => setRemaining(sessionRemainingMs(token)), 30_000)
+    setRemaining(expiryRemainingMs(expiresAt))
+    if (expiresAt == null) return
+    const timer = window.setInterval(() => setRemaining(expiryRemainingMs(expiresAt)), 30_000)
     return () => window.clearInterval(timer)
-  }, [token])
+  }, [expiresAt])
   return { remaining, expiring: remaining > 0 && remaining <= 10 * 60 * 1000 }
 }
 
