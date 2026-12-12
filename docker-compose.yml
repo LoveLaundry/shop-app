@@ -1,4 +1,16 @@
+name: shop-app
+
 services:
-  app:
+  shop-app:
     build: .
+    image: lovelaundry-shop-app:latest
+    container_name: shop-app
+    ports:
+      - "127.0.0.1:${HTTP_PORT:-8081}:80"
     restart: unless-stopped
+    networks:
+      - lovelaundry
+
+networks:
+  lovelaundry:
+    name: lovelaundry
