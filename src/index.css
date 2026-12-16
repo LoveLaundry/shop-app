@@ -3234,3 +3234,57 @@ button.hover\:border-slate-900:hover { border-color: var(--brand) !important; }
   margin: 0;
   color: var(--text-secondary);
 }
+
+/* ── Compact shell below the sidebar breakpoint ─────────────────────────────
+   The drawer already carries navigation, tenant scope, theme and display
+   tools, so the topbar does not need to repeat them in a second strip. */
+@media (max-width: 1023px) {
+  .app-topbar .mobile-nav {
+    display: none;
+  }
+
+  .app-topbar .topbar-main {
+    flex-wrap: nowrap;
+    align-items: center;
+    gap: 0.5rem;
+    min-height: 54px;
+    padding-block: 0.4rem;
+  }
+
+  .app-topbar .topbar-title {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+
+  .app-topbar .topbar-breadcrumb {
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+
+  .app-topbar .topbar-subtitle {
+    display: none;
+  }
+
+  .app-topbar .topbar-actions {
+    flex: 0 0 auto;
+    width: auto;
+    flex-wrap: nowrap;
+    gap: 0.35rem;
+  }
+
+  .app-topbar .topbar-tenant {
+    display: none;
+  }
+
+  /* Search + bell stay; keyboard, accessibility and theme live in the drawer. */
+  .app-topbar .fp-topbar-utility > :nth-child(n + 3) {
+    display: none;
+  }
+}
+
+@media (max-width: 640px) {
+  .app-topbar .topbar-actions .user-meta {
+    display: none;
+  }
+}
