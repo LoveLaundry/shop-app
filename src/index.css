@@ -3288,3 +3288,23 @@ button.hover\:border-slate-900:hover { border-color: var(--brand) !important; }
     display: none;
   }
 }
+
+/* A navigation drawer owns the full screen edge; a later responsive rule
+   re-added overlay padding and turned it into an asymmetric floating card. */
+.fp-overlay.fp-overlay-drawer {
+  padding: 0;
+}
+
+.fp-overlay.fp-overlay-drawer .fp-drawer {
+  max-width: 100vw;
+  height: 100dvh;
+  max-height: 100dvh;
+}
+
+@media (max-width: 640px) {
+  .fp-overlay.fp-overlay-drawer .fp-drawer {
+    width: 100%;
+    min-height: 0;
+    border-radius: 0;
+  }
+}
