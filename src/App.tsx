@@ -8,6 +8,7 @@ import { TodayPage } from './pages/TodayPage'
 import { BillsPage } from './pages/BillsPage'
 import { OrdersPage } from './pages/OrdersPage'
 import { NewOrderPage } from './pages/NewOrderPage'
+import { StatementPage } from './pages/StatementPage'
 import { AboutPage } from './pages/AboutPage'
 import { FeaturePanel, FeatureProvider, useFeature } from './features/feature-pack'
 import { PageHeader, Panel } from './ui/kit'
@@ -53,6 +54,7 @@ export function App() {
               <Route path="orders" element={<OrdersPage />} />
               <Route path="orders/new" element={<NewOrderPage />} />
               <Route path="bills" element={<BillsPage />} />
+              <Route path="statement" element={<StatementPage />} />
               <Route path="features" element={<FeatureGuidePage />} />
             </Route>
             <Route path="*" element={<Navigate to="/" replace />} />

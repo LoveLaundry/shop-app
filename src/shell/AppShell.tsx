@@ -5,6 +5,7 @@ import {
   Accessibility,
   Bell,
   Building2,
+  FileText,
   Info,
   Keyboard,
   LayoutDashboard,
@@ -40,6 +41,7 @@ import clsx from 'clsx'
 const NAV_ICONS: Partial<Record<string, LucideIcon>> = {
   '/': LayoutDashboard,
   '/bills': ReceiptText,
+  '/statement': FileText,
   '/orders': Package,
   '/features': ListChecks,
   '/about': Info,

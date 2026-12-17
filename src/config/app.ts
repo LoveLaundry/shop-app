@@ -35,6 +35,12 @@ export const appConfig = {
       "label": "Orders",
       "endpoint": "GET /client-portal/shop/orders",
       "blurb": "Orders you raised and what the laundry counted in."
+    },
+    {
+      "path": "/statement",
+      "label": "Statement",
+      "endpoint": "GET /client-portal/shop/statement",
+      "blurb": "Bills and receipts for a period, with opening and closing balances."
     }
   ] as NavItem[],
 }
