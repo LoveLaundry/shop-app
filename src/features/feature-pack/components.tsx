@@ -44,6 +44,7 @@ import {
   pluralize,
   relativeTime,
   statusTone,
+  tableEmptyKind,
   toCsv,
   toJson,
   truncate,
@@ -875,6 +876,44 @@ export function DataTable<T>({
     [columns, controller.hiddenColumns],
   )
   const visibleRows = controller.rows
+  const filtersActive = Boolean(controller.search || controller.status || controller.dateFrom || controller.dateTo)
+  const emptyKind = tableEmptyKind({
+    rowCount: rows.length,
+    visibleCount: visibleRows.length,
+    filtersActive,
+    serverTotal: serverPagination?.total,
+  })
+  const clearFilters = () => {
+    controller.setSearchInput('')
+    controller.setStatus('')
+    controller.setDateFrom('')
+    controller.setDateTo('')
+  }
+  // A filter with no matches is not an empty account, and an empty server page
+  // is not an empty account either: say what actually happened and how to get
+  // back to the rows.
+  const emptyState =
+    emptyKind === 'filtered' ? (
+      <div className="fp-table-state">
+        <Inbox aria-hidden="true" />
+        <p>No rows match the filters on this page</p>
+        <small>Search, status and dates only apply to the current server page.</small>
+        <button type="button" className="btn btn-secondary" onClick={clearFilters}>Clear filters</button>
+      </div>
+    ) : emptyKind === 'page' ? (
+      <div className="fp-table-state">
+        <Inbox aria-hidden="true" />
+        <p>No rows on this page</p>
+        <small>The list may have changed. Use the pagination controls to choose another page.</small>
+      </div>
+    ) : (
+      <div className="fp-table-state">
+        <Inbox aria-hidden="true" />
+        <p>{emptyTitle}</p>
+        {emptyDetail ? <small>{emptyDetail}</small> : null}
+        {emptyAction}
+      </div>
+    )
   const visibleIds = visibleRows.map(idOf)
   const selectedRows = controller.filtered.filter((row) => controller.selected.has(idOf(row)))
   const selectedCount = controller.selected.size
@@ -1080,14 +1119,7 @@ export function DataTable<T>({
               </tr>
             ) : visibleRows.length === 0 ? (
               <tr>
-                <td colSpan={visibleColumns.length + 2}>
-                  <div className="fp-table-state">
-                    <Inbox aria-hidden="true" />
-                    <p>{emptyTitle}</p>
-                    {emptyDetail ? <small>{emptyDetail}</small> : null}
-                    {emptyAction}
-                  </div>
-                </td>
+                <td colSpan={visibleColumns.length + 2}>{emptyState}</td>
               </tr>
             ) : (
               visibleRows.map((row) => {
@@ -1153,9 +1185,7 @@ export function DataTable<T>({
             ))}
           </article>
         )) : null}
-        {!loading && !error && visibleRows.length === 0 ? (
-          <div className="fp-table-state"><Inbox aria-hidden="true" /><p>{emptyTitle}</p>{emptyDetail}</div>
-        ) : null}
+        {!loading && !error && visibleRows.length === 0 ? emptyState : null}
       </div>
 
       <div id={`${id}-pagination`} className="fp-pagination" tabIndex={-1}>

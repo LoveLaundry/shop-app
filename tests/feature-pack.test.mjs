@@ -76,6 +76,19 @@ test('pagination clamps stale pages and reports the real range', () => {
   assert.deepEqual(u.paginate(['a', 'b', 'c'], 7, 2), ['c'])
 })
 
+test('table empty states separate filtered and server pages from an empty account', () => {
+  assert.equal(u.tableEmptyKind({ rowCount: 50, visibleCount: 50, filtersActive: false }), 'none')
+  // A page-local filter that hides every row is not an empty account.
+  assert.equal(u.tableEmptyKind({ rowCount: 50, visibleCount: 0, filtersActive: true }), 'filtered')
+  // Local paging can leave a page with no rows while rows exist.
+  assert.equal(u.tableEmptyKind({ rowCount: 50, visibleCount: 0, filtersActive: false }), 'page')
+  // A stale or out-of-range server page is not an empty account either.
+  assert.equal(u.tableEmptyKind({ rowCount: 0, visibleCount: 0, filtersActive: false, serverTotal: 120 }), 'page')
+  // Only a genuinely empty result may use the page's "nothing yet" copy.
+  assert.equal(u.tableEmptyKind({ rowCount: 0, visibleCount: 0, filtersActive: false, serverTotal: 0 }), 'empty')
+  assert.equal(u.tableEmptyKind({ rowCount: 0, visibleCount: 0, filtersActive: true }), 'empty')
+})
+
 test('filter, sort and duplicate detection work on plain rows', () => {
   const rows = [
     { id: '1', name: 'Sheet', status: 'DRAFT', date: '2026-01-02T10:00:00Z', qty: 2 },

@@ -234,6 +234,28 @@ export function paginate<T>(rows: T[], page: number, pageSize: number): T[] {
   return rows.slice(range.page * size, range.end)
 }
 
+export type TableEmptyKind = 'none' | 'filtered' | 'page' | 'empty'
+
+/**
+ * Which empty state a data table should show.
+ *
+ * Local filters only narrow the rows already loaded for one server page, so a
+ * filter with no matches must never be reported as an empty account, and an
+ * empty server page must not claim the account has no records while the
+ * server still reports a total.
+ */
+export function tableEmptyKind(input: {
+  rowCount: number
+  visibleCount: number
+  filtersActive: boolean
+  serverTotal?: number
+}): TableEmptyKind {
+  if (input.visibleCount > 0) return 'none'
+  if (input.rowCount > 0) return input.filtersActive ? 'filtered' : 'page'
+  if ((input.serverTotal ?? 0) > 0) return 'page'
+  return 'empty'
+}
+
 /** Search, status and inclusive date-range filtering over a row array. */
 export function filterRows<T>(rows: T[], filter: TableFilter<T>): T[] {
   const term = normalizeText(filter.search).toLowerCase()
