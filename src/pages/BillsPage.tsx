@@ -13,7 +13,7 @@ import {
   TooltipText,
   type TableColumn,
 } from '../features/feature-pack/components'
-import { aggregateItems, normalizeItems } from '../features/feature-pack/utils'
+import { aggregateItems, normalizeItems, validatePaymentAmount } from '../features/feature-pack/utils'
 import { useGlobalRefresh, usePageShortcuts } from '../features/feature-pack/hooks'
 import { PageHeader } from '../ui/kit'
 
@@ -104,15 +104,12 @@ function RecordPaymentForm({
   if (balance <= 0) return null
 
   async function submit() {
-    const value = Number(payAmount)
-    if (!Number.isFinite(value) || value <= 0) {
-      setError('Enter a payment amount greater than zero.')
+    const check = validatePaymentAmount(payAmount, balance, currency ?? bill.currency)
+    if (!check.valid) {
+      setError(check.error)
       return
     }
-    if (value > balance + 0.01) {
-      setError(`Amount cannot exceed the outstanding balance of ${formatMoney(balance, currency ?? bill.currency)}.`)
-      return
-    }
+    const value = check.amount
     setBusy(true)
     setError(null)
     keyRef.current ??= makeIdempotencyKey('shop-payment')

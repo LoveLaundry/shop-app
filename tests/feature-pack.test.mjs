@@ -149,6 +149,26 @@ test('session and form helpers cover expiry, strength and validation', () => {
   assert.equal(u.bulkLabel(2), '2 rows selected')
 })
 
+test('payment amounts are validated in cents against the outstanding balance', () => {
+  // Empty, zero, negative and non-numeric input never reach the API.
+  for (const raw of ['', '   ', '0', '-5', 'abc', 'NaN', 'Infinity']) {
+    assert.equal(u.validatePaymentAmount(raw, 100).valid, false, `expected ${JSON.stringify(raw)} to be rejected`)
+  }
+  // A bill with no balance (or an unusable one) offers nothing to pay.
+  assert.equal(u.validatePaymentAmount('10', 0).valid, false)
+  assert.equal(u.validatePaymentAmount('10', Number.NaN).valid, false)
+  // Exactly the balance is payable, and float noise below it is not rejected.
+  assert.deepEqual(u.validatePaymentAmount('100', 100), { valid: true, amount: 100 })
+  assert.deepEqual(u.validatePaymentAmount('50.25', 100), { valid: true, amount: 50.25 })
+  assert.equal(u.validatePaymentAmount('99.999', 100).valid, true)
+  // One cent over the balance must be rejected, not tolerated.
+  assert.equal(u.validatePaymentAmount('100.01', 100).valid, false)
+  assert.equal(u.validatePaymentAmount('100.009', 100).valid, false)
+  assert.equal(u.validatePaymentAmount('101', 100).valid, false)
+  // The message names the balance in the bill's currency.
+  assert.match(u.validatePaymentAmount('101', 100, 'LKR').error, /100\.00/)
+})
+
 test('local queue scope separates shop accounts and deduplicates retries', () => {
   const first = u.shopAccountScope({ laundry: 'L1', clientName: 'Central Shop', name: 'shop-a' })
   const second = u.shopAccountScope({ laundry: 'L1', clientName: 'Central Shop', name: 'shop-b' })

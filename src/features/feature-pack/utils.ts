@@ -570,6 +570,38 @@ export function validateAccessRequest(value: AccessRequestView): Record<string, 
   return errors
 }
 
+export type PaymentAmountCheck =
+  | { valid: true; amount: number }
+  | { valid: false; error: string }
+
+/**
+ * Validate the amount typed into the bill payment form.
+ *
+ * Money is compared in whole cents. A raw `value > balance + 0.01` check
+ * accepts an amount one cent over the outstanding balance, which contradicts
+ * both the input's own max and the "cannot exceed" message the user is shown.
+ */
+export function validatePaymentAmount(
+  raw: string,
+  balance: number,
+  currency?: string | null,
+): PaymentAmountCheck {
+  const value = Number(raw.trim())
+  if (!Number.isFinite(value) || value <= 0) {
+    return { valid: false, error: 'Enter a payment amount greater than zero.' }
+  }
+  if (!Number.isFinite(balance) || balance <= 0) {
+    return { valid: false, error: 'This bill has no outstanding balance to pay.' }
+  }
+  if (Math.round(value * 100) > Math.round(balance * 100)) {
+    return {
+      valid: false,
+      error: `Amount cannot exceed the outstanding balance of ${formatMoney(balance, currency)}.`,
+    }
+  }
+  return { valid: true, amount: value }
+}
+
 export function isTruncated(text: string, maxLength: number): boolean {
   return text.length > maxLength
 }
