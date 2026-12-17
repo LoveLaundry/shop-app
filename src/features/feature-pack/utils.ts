@@ -54,7 +54,11 @@ export function normalizeCurrency(value: unknown, fallback = 'LKR'): string {
 }
 
 export function formatMoney(value: number | string | null | undefined, currency: unknown = 'LKR'): string {
-  const amount = typeof value === 'string' ? Number(value) : (value ?? 0)
+  // A missing amount is unknown, not zero: never print a currency value the
+  // server did not send. A real zero still formats as 0.00.
+  if (value === null || value === undefined) return '—'
+  if (typeof value === 'string' && value.trim() === '') return '—'
+  const amount = typeof value === 'string' ? Number(value) : value
   if (!Number.isFinite(amount)) return '—'
   const code = normalizeCurrency(currency)
   try {

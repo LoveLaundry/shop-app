@@ -108,6 +108,12 @@ test('money and order-result helpers use only returned values', () => {
   assert.match(u.formatMoney(1234.5, 'LKR'), /1,234\.50/)
   assert.equal(u.formatMoney('not-a-number', 'LKR'), '—')
   assert.match(u.formatMoney(12, 'not a code'), /^LKR/)
+  // A missing amount must never be shown as a zero balance.
+  assert.equal(u.formatMoney(null, 'LKR'), '—')
+  assert.equal(u.formatMoney(undefined, 'LKR'), '—')
+  assert.equal(u.formatMoney('  ', 'LKR'), '—')
+  assert.match(u.formatMoney(0, 'LKR'), /0\.00/)
+  assert.match(u.formatMoney('0', 'LKR'), /0\.00/)
   assert.deepEqual(u.extractOrderResult({ id: 'A1', status: 'DRAFT' }), { id: 'A1', status: 'DRAFT' })
   assert.deepEqual(u.extractOrderResult({ order: { order_id: 'B2', order_status: 'RECEIVED' } }), { id: 'B2', status: 'RECEIVED' })
   assert.deepEqual(u.extractOrderResult(null), {})
