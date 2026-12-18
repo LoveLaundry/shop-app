@@ -1,5 +1,6 @@
 import { clearSession } from '../session'
 import { createApiClient, errorStatus, normalizeError } from '../ll_web'
+import { apiBaseUrl } from './baseUrl'
 
 export { errorStatus }
 
@@ -25,14 +26,14 @@ const shared = {
 /** Shop client sign-in and session status. */
 export const authApi = createApiClient(
   // Same origin in production: nginx proxies /api/user to user-service.
-  import.meta.env.VITE_USER_API_URL ?? '/api/user',
+  apiBaseUrl('/api/user', import.meta.env.VITE_USER_API_URL, import.meta.env.PROD),
   { ...shared, config: { timeout: 10000 } },
 )
 
 /** Operational data (account summary, bills and orders). */
 export const dataApi = createApiClient(
   // Same origin in production: nginx proxies /api/bills to bill_service.
-  import.meta.env.VITE_BILL_API_URL ?? '/api/bills',
+  apiBaseUrl('/api/bills', import.meta.env.VITE_BILL_API_URL, import.meta.env.PROD),
   { ...shared, idempotency: true },
 )
 

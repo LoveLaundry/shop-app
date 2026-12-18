@@ -33,9 +33,11 @@ npm run build   # tsc --noEmit && vite build
 Public `VITE_*` variables are inlined at build time (see `.env.example`).
 With no variables set the app uses the same-origin `/api/user` and
 `/api/bills` paths, which the nginx config and `vercel.json` rewrites proxy
-to the services — this is the correct production configuration. Set absolute
-service URLs only for local development against remote backends, and update
-the CSP `connect-src`/nginx allow-list if you do.
+to the services. Production builds always use these same-origin proxy paths,
+even if API URL overrides are present, because the session is carried in a
+same-site httpOnly cookie. Set absolute service URLs only for local development
+against remote backends, and update the CSP `connect-src`/nginx allow-list if
+you do.
 
 ## Docker & VPS deployment
 
