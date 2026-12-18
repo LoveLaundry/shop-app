@@ -229,7 +229,7 @@ export function OrdersPage() {
         <Link to="/bills" className="btn btn-secondary">View bills</Link>
         <Link to="/orders/new" className="btn btn-primary">
           <Plus />
-          New order
+          Open POS
         </Link>
       </div>
 
@@ -249,8 +249,8 @@ export function OrdersPage() {
         error={error}
         onRetry={reload}
         emptyTitle="No orders yet"
-        emptyDetail="Use New order to tell the laundry what you are sending."
-        emptyAction={<Link to="/orders/new" className="btn btn-primary">Create an order</Link>}
+        emptyDetail="Use the quotation catalog to build your first laundry order."
+        emptyAction={<Link to="/orders/new" className="btn btn-primary">Create a laundry order</Link>}
         renderDetail={(order) => (
           <OrderDetail
             order={order}

@@ -13,11 +13,13 @@ session, draft order text, display preferences and unsent-order retries.
 ## Rules this app must keep
 
 1. The tenant comes from the server-confirmed account session, never from a guessed URL, body or query value.
-2. Money is computed by `bill_service`. This app never re-adds totals.
+2. Final money is computed by `bill_service`. The POS may display a clearly labelled quotation estimate, but never submits client-calculated prices.
 3. Orders are written only through the declared `POST /client-portal/shop/orders`. A local queue entry is not a confirmed order; success is shown only after the POST resolves.
 4. Orders are scoped by the server-confirmed shop account. The backend supports `X-Idempotency-Key`; retries reuse the same key so a lost response cannot create a duplicate order. Retries remain user-triggered and queued orders are never presented as confirmed.
-5. No feature assumes an endpoint that is not wired in this app. Gate passes, linen tags, deliveries and separate invoices belong to other portals.
-6. Association candidates from a 409 show only fields the server returned. Missing status or role is labelled as pending verification or not supplied.
+5. The POS catalog comes from `GET /client-portal/shop/quotation-catalog`, scoped to the signed-in shop and laundry. Orders include the selected quotation ID; the server validates every item and specification against it.
+6. POS totals are quotation estimates only. The client never submits prices, and the laundry confirms received quantities before final billing.
+7. No feature assumes an endpoint that is not wired in this app. Gate passes, linen tags, deliveries and separate invoices belong to other portals.
+8. Association candidates from a 409 show only fields the server returned. Missing status or role is labelled as pending verification or not supplied.
 
 ## Run
 

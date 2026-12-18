@@ -115,7 +115,7 @@ const ROUTE_TITLES: Record<string, string> = {
   '/': 'Account',
   '/bills': 'Bills',
   '/orders': 'Orders',
-  '/orders/new': 'New order',
+  '/orders/new': 'POS',
   '/features': 'Feature guide',
   '/about': 'About this portal',
   '/login': 'Sign in',

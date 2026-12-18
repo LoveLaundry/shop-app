@@ -37,6 +37,12 @@ export const appConfig = {
       "blurb": "Orders you raised and what the laundry counted in."
     },
     {
+      "path": "/orders/new",
+      "label": "POS",
+      "endpoint": "GET /client-portal/shop/quotation-catalog",
+      "blurb": "Build a laundry order from your quotation catalog."
+    },
+    {
       "path": "/statement",
       "label": "Statement",
       "endpoint": "GET /client-portal/shop/statement",

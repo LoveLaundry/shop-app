@@ -131,6 +131,9 @@
     "/client-portal/shop/orders/{order_id}": [
       "GET"
     ],
+    "/client-portal/shop/quotation-catalog": [
+      "GET"
+    ],
     "/client-portal/shop/statement": [
       "GET"
     ],

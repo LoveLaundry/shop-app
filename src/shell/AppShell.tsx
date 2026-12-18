@@ -17,6 +17,7 @@ import {
   PanelLeftOpen,
   ReceiptText,
   Search,
+  ShoppingCart,
   UserRound,
   WashingMachine,
 } from 'lucide-react'
@@ -43,6 +44,7 @@ const NAV_ICONS: Partial<Record<string, LucideIcon>> = {
   '/bills': ReceiptText,
   '/statement': FileText,
   '/orders': Package,
+  '/orders/new': ShoppingCart,
   '/features': ListChecks,
   '/about': Info,
 }
@@ -174,7 +176,7 @@ export function AppShell() {
   }
 
   const currentLabel = location.pathname.startsWith('/orders/new')
-    ? 'New order'
+    ? 'POS'
     : location.pathname === '/features'
       ? FEATURE_LINK.label
       : location.pathname === '/about'

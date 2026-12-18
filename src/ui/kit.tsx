@@ -13,6 +13,7 @@ import {
   Package,
   ReceiptText,
   RefreshCw,
+  ShoppingCart,
   Wallet,
 } from 'lucide-react'
 
@@ -20,6 +21,7 @@ function headerIcon(title: string): LucideIcon {
   const value = title.toLowerCase()
   if (value.includes('bill') || value.includes('invoice')) return ReceiptText
   if (value.includes('order')) return Package
+  if (value.includes('sale') || value.includes('pos')) return ShoppingCart
   if (value.includes('feature') || value.includes('guide')) return ListChecks
   if (value.includes('about')) return Info
   if (value.includes('account') || value.includes('overview')) return LayoutDashboard
