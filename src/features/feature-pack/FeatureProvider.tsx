@@ -275,7 +275,7 @@ export function FeatureProvider({ children }: { children: ReactNode }) {
     setPendingOrders((current) => current.map((item) => (item.id === order.id ? { ...item, status: 'sending', error: undefined } : item)))
     try {
       const response = await dataApi.post('/client-portal/shop/orders', order.payload, {
-        headers: { 'Idempotency-Key': order.id },
+        headers: { 'X-Idempotency-Key': order.id },
       })
       const result = extractOrderResult(response.data)
       setPendingOrders((current) => current.filter((item) => item.id !== order.id))
@@ -288,7 +288,7 @@ export function FeatureProvider({ children }: { children: ReactNode }) {
       setPendingOrders((current) => current.map((item) => (
         item.id === order.id ? { ...item, status: 'failed', error: message } : item
       )))
-      toast(`${message} Check Orders before retrying; this backend may not deduplicate retries.`, 'error', 'Review orders', () => navigate('/orders'))
+      toast(`${message} Check Orders; retrying with the same key will not create a duplicate.`, 'error', 'Review orders', () => navigate('/orders'))
       return { ...NOT_SENT, error: message }
     }
   }, [announce, navigate, toast])
@@ -324,8 +324,7 @@ export function FeatureProvider({ children }: { children: ReactNode }) {
   }, [confirm, navigate, signOut, toast])
 
   /* 58 — A 401 in the HTTP layer clears the token; this clears the UI too.
-     The durable queue is kept for manual review, but the backend does not yet
-     consume idempotency keys, so retries are never automatic. */
+     The durable queue is kept for manual review; retries remain user-triggered. */
   useEffect(() => {
     const handler = () => {
       clearFeatureCache()

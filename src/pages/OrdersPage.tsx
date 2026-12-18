@@ -200,8 +200,8 @@ export function OrdersPage() {
       ) : null}
 
       {pendingOrders.length > 0 ? (
-        <Notice tone="warning" title="Check before retrying">
-          This backend does not consume idempotency keys yet. If a confirmation was lost, a retry can create a second order.
+        <Notice tone="warning" title="Awaiting server confirmation">
+          The server deduplicates retries using this order&apos;s stable key. Check Orders before retrying; the same key will replay an order the server already received.
         </Notice>
       ) : null}
 

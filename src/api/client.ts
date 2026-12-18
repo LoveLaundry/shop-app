@@ -33,7 +33,7 @@ export const authApi = createApiClient(
 export const dataApi = createApiClient(
   // Same origin in production: nginx proxies /api/bills to bill_service.
   import.meta.env.VITE_BILL_API_URL ?? '/api/bills',
-  shared,
+  { ...shared, idempotency: true },
 )
 
 export function errorMessage(error: unknown): string {

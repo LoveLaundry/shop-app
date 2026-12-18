@@ -147,12 +147,11 @@ export function NewOrderPage() {
       if (!sent) setError('This order is already being sent. Wait for the confirmation before trying again.')
     } catch (caught) {
       // The attempt is saved locally with a stable key; no success is claimed
-      // until the POST resolves. The backend does not consume the key yet, so
-      // the user must review Orders before choosing to retry.
+      // until the POST resolves. The same key makes a manual retry safe.
       setStep(1)
       setError(normalizeError(caught))
       guard.reset()
-      announce('The server did not confirm the order. Review Orders before retrying; retries may duplicate it.')
+      announce('The server did not confirm the order. Review Orders; retrying reuses the same key and cannot create a duplicate.')
     }
   }
 
