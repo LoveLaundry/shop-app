@@ -40,10 +40,10 @@ export const dataApi = createApiClient(
 /** Quotation-service calls (price lists). The shop POS catalog is read
  * through this client (`/quotations/shop/catalog`). */
 export const quotationApi = createApiClient(
-  // Same origin in production: nginx proxies /api/quotations to
-  // quotation-service. Cross-origin calls cannot carry the SameSite=Lax
-  // session cookie, which is why this follows the same rule as the others.
-  apiBaseUrl('/api/quotations', import.meta.env.VITE_QUOTATION_API_URL, import.meta.env.PROD),
+  // Same origin in production: nginx proxies /api/quotation to
+  // quotation-service (the same prefix quotations-ui uses). Cross-origin
+  // calls cannot carry the SameSite=Lax session cookie.
+  apiBaseUrl('/api/quotation', import.meta.env.VITE_QUOTATION_API_URL, import.meta.env.PROD),
   shared,
 )
 
