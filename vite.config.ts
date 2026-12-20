@@ -15,6 +15,13 @@ export default defineConfig({
     // site uses keeps the request paths identical in dev and production
     // (/api/user/auth/login), so nothing is rewritten for the app's benefit.
     proxy: {
+      // quotation-service runs on :8003 in local development. Keep the /api
+      // prefix in the browser (same paths as production) and strip it here.
+      '/api/quotation': {
+        target: 'http://localhost:8003',
+        changeOrigin: true,
+        rewrite: (path) => path.replace(/^\/api\/quotation/, ''),
+      },
       '/api': { target: 'http://localhost', changeOrigin: true },
     },
   },
