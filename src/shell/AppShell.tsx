@@ -18,6 +18,7 @@ import {
   ReceiptText,
   Search,
   ShoppingCart,
+  Tags,
   UserRound,
   WashingMachine,
 } from 'lucide-react'
@@ -45,6 +46,7 @@ const NAV_ICONS: Partial<Record<string, LucideIcon>> = {
   '/statement': FileText,
   '/orders': Package,
   '/orders/new': ShoppingCart,
+  '/quotations': Tags,
   '/features': ListChecks,
   '/about': Info,
 }

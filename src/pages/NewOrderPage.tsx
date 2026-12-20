@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState, type FormEvent } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import {
   ArrowLeft,
   ArrowRight,
@@ -95,6 +95,7 @@ function productKey(itemName: string, specification: string): string {
 export function NewOrderPage() {
   const { user } = useAuth()
   const { toast, announce, confirm, queueOrder } = useFeature()
+  const [searchParams] = useSearchParams()
   const scope = shopAccountScope(user)
   const draft = useDraft<OrderDraft>(`ll_shop_order_draft_${scope}`, EMPTY_DRAFT)
   const catalog = useCachedQuery<QuotationCatalogResponse>('/client-portal/shop/quotation-catalog')
@@ -112,9 +113,13 @@ export function NewOrderPage() {
   const notes = typeof draft.value?.notes === 'string' ? draft.value.notes : ''
   const quotations = catalog.data?.items ?? []
   const savedQuoteId = draft.value?.quotation_id
+  // A "Use in POS" link from the Quotations page names its quotation.
+  const requestedQuoteId = searchParams.get('quotation')
   const selectedQuoteId = quotations.some((quotation) => quotation.id === savedQuoteId)
     ? savedQuoteId
-    : quotations[0]?.id || ''
+    : quotations.some((quotation) => quotation.id === requestedQuoteId)
+      ? requestedQuoteId || ''
+      : quotations[0]?.id || ''
   const selectedQuote = quotations.find((quotation) => quotation.id === selectedQuoteId) ?? null
   const quoteMismatch = lines.length > 0 && (
     !selectedQuote || draft.value?.quotation_id !== selectedQuote.id
@@ -342,7 +347,12 @@ export function NewOrderPage() {
                   <h2 id="pos-catalog-title">Choose laundry items</h2>
                   <p>Prices and item options come from your laundry’s quotation.</p>
                 </div>
-                {catalog.revalidating ? <span className="fp-muted">Updating…</span> : null}
+                <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                  {catalog.revalidating ? <span className="fp-muted">Updating…</span> : null}
+                  <button type="button" className="btn btn-ghost" onClick={catalog.reload}>
+                    Refresh catalog
+                  </button>
+                </div>
               </div>
 
               {quotations.length > 0 ? (
