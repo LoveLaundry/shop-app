@@ -37,12 +37,13 @@ export const dataApi = createApiClient(
   { ...shared, idempotency: true },
 )
 
-/** Quotation-service calls (price lists). The shop POS catalog itself is read
+/** Quotation-service calls (price lists). The shop POS catalog is read
  * through this client (`/quotations/shop/catalog`). */
 export const quotationApi = createApiClient(
-  // Unlike the two services above there is no same-origin /api/quotations
-  // proxy, so the configured absolute URL must be honoured in production too.
-  import.meta.env.VITE_QUOTATION_API_URL?.trim() || '/api/quotations',
+  // Same origin in production: nginx proxies /api/quotations to
+  // quotation-service. Cross-origin calls cannot carry the SameSite=Lax
+  // session cookie, which is why this follows the same rule as the others.
+  apiBaseUrl('/api/quotations', import.meta.env.VITE_QUOTATION_API_URL, import.meta.env.PROD),
   shared,
 )
 
