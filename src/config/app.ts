@@ -39,13 +39,13 @@ export const appConfig = {
     {
       "path": "/quotations",
       "label": "Quotations",
-      "endpoint": "GET /client-portal/shop/quotation-catalog",
+      "endpoint": "GET /quotations/shop/catalog",
       "blurb": "The price lists your laundry has connected to this shop."
     },
     {
       "path": "/orders/new",
       "label": "POS",
-      "endpoint": "GET /client-portal/shop/quotation-catalog",
+      "endpoint": "GET /quotations/shop/catalog",
       "blurb": "Build a laundry order from your quotation catalog."
     },
     {

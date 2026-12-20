@@ -27,6 +27,7 @@ import {
   type OrderLineView,
 } from '../features/feature-pack/utils'
 import { useDraft, useSubmitGuard } from '../features/feature-pack/hooks'
+import { quotationApi } from '../api/client'
 import { useAuth } from '../auth/AuthContext'
 import { Notice, PageHeader, Panel, StateBox } from '../ui/kit'
 
@@ -98,7 +99,11 @@ export function NewOrderPage() {
   const [searchParams] = useSearchParams()
   const scope = shopAccountScope(user)
   const draft = useDraft<OrderDraft>(`ll_shop_order_draft_${scope}`, EMPTY_DRAFT)
-  const catalog = useCachedQuery<QuotationCatalogResponse>('/client-portal/shop/quotation-catalog')
+  const catalog = useCachedQuery<QuotationCatalogResponse>(
+    '/quotations/shop/catalog',
+    {},
+    { client: quotationApi },
+  )
   const guard = useSubmitGuard()
   const [step, setStep] = useState(0)
   const [sent, setSent] = useState<SentOrder | null>(null)

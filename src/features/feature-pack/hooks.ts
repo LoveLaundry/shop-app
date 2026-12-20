@@ -325,6 +325,8 @@ interface CachedQueryOptions {
   timeout?: number
   /** Milliseconds before cached data is considered stale; still shown meanwhile. */
   maxAge?: number
+  /** API client for this query; defaults to the bill-service dataApi. */
+  client?: typeof dataApi
 }
 
 interface CachedQueryResult<T> {
@@ -392,7 +394,7 @@ export function useCachedQuery<T>(
       let lastError: unknown
       for (let attempt = 0; attempt < 3; attempt += 1) {
         try {
-          const response = await dataApi.get<T>(path, {
+          const response = await (options.client ?? dataApi).get<T>(path, {
             params: JSON.parse(serialized) as Record<string, string | number | undefined>,
             timeout: options.timeout ?? 12000,
           })
@@ -435,7 +437,7 @@ export function useCachedQuery<T>(
         setRevalidating(false)
       }
     }
-  }, [key, options.enabled, options.timeout, path, serialized, revision])
+  }, [key, options.enabled, options.timeout, options.client, path, serialized, revision])
 
   useEffect(() => {
     void load()

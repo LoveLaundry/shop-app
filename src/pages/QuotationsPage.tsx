@@ -3,6 +3,7 @@ import { RefreshCw, ShoppingCart, Tags } from 'lucide-react'
 import { useCachedQuery } from '../features/feature-pack'
 import { formatMoney, pluralize } from '../features/feature-pack/utils'
 import { useGlobalRefresh, usePageShortcuts } from '../features/feature-pack/hooks'
+import { quotationApi } from '../api/client'
 import { PageHeader, Panel, StateBox } from '../ui/kit'
 
 interface QuotationSpecification {
@@ -36,7 +37,9 @@ interface QuotationCatalogResponse {
 export function QuotationsPage() {
   const navigate = useNavigate()
   const catalog = useCachedQuery<QuotationCatalogResponse>(
-    '/client-portal/shop/quotation-catalog',
+    '/quotations/shop/catalog',
+    {},
+    { client: quotationApi },
   )
   const quotations = catalog.data?.items ?? []
 
