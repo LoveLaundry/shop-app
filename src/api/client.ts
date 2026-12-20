@@ -37,6 +37,13 @@ export const dataApi = createApiClient(
   { ...shared, idempotency: true },
 )
 
+/** Quotation-service calls (price lists). The shop POS catalog itself is read
+ * through `dataApi` (`/client-portal/shop/quotation-catalog`). */
+export const quotationApi = createApiClient(
+  apiBaseUrl('/api/quotations', import.meta.env.VITE_QUOTATION_API_URL, import.meta.env.PROD),
+  shared,
+)
+
 export function errorMessage(error: unknown): string {
   return normalizeError(error)
 }

@@ -3,6 +3,7 @@
 interface ImportMetaEnv {
   readonly VITE_USER_API_URL?: string
   readonly VITE_BILL_API_URL?: string
+  readonly VITE_QUOTATION_API_URL?: string
 }
 
 interface ImportMeta {
